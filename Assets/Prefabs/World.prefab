@@ -1,0 +1,262 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1030720050960582307
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3023907254722328648}
+  - component: {fileID: 1661074480534572012}
+  - component: {fileID: 7224262982033484048}
+  - component: {fileID: 8466596537298400345}
+  m_Layer: 0
+  m_Name: World
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3023907254722328648
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1661074480534572012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5142453ce6330164cab52abab6c3b251, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.VoxelWorld
+  vegetation:
+    enabled: 1
+    tree: {fileID: 5975002981686911566, guid: 12b6af89c31b85c4bb890dacafe724c9, type: 3}
+    pine: {fileID: 2863694520629783815, guid: 7816cbfdea2aeec498e133b61885341c, type: 3}
+    bush: {fileID: 4691046528867548305, guid: 70ad350777112954a9a4e4842ada52ba, type: 3}
+    rock: {fileID: 7015445126133604013, guid: d55f4b79f751a374fa32088502e3dc61, type: 3}
+    density: 1
+    woodsScale: 0.018
+    woodsThreshold: 0.58
+    woodsEdge: 0.06
+    forestTrees: 0.4
+    forestBushes: 0.05
+    edgeBushes: 0.18
+    fieldTrees: 0.004
+    fieldBushes: 0.006
+    fieldRocks: 0.003
+    pineStartHeight: 9
+    pineFullHeight: 16
+    slopeRocks: 0.15
+    mountainRocks: 0.12
+    steepTreeFactor: 0.4
+  blockCount: {x: 20, y: 20}
+  blockSize: 32
+  maxHeight: 60
+  voxelSize: 1
+  blockPrefab: {fileID: 5288288328078226706, guid: 88bb69292f922874b9f07fb8db342190, type: 3}
+  material: {fileID: 0}
+  generateColliders: 1
+  saveBlocks: 0
+  atlasGridFromTexture: 1
+  atlasGrid: {x: 3, y: 1}
+  topTile: {x: 0, y: 0}
+  sideTile: {x: 1, y: 0}
+  snowTile: {x: 2, y: 0}
+  rockTile: {x: 3, y: 0}
+  snowHeight: 34
+  bedTile: {x: 1, y: 0}
+  waterMaterial: {fileID: 2100000, guid: a91422353b514277a4b86d98ac267610, type: 2}
+  waterSurfaceOffset: 0.15
+  edgeSlotInset: 0.2
+  edgeSelectWidth: 0.25
+  seed: 169960
+  noiseScale: 0.005
+  octaves: 5
+  persistence: 0.5
+  lacunarity: 2
+  offset: {x: 0, y: 0}
+  baseHeight: 0
+  heightRange: 58
+  heightCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.017
+      inSlope: 0
+      outSlope: 0.028571427
+      tangentMode: 69
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.28
+      value: 0.025
+      inSlope: 0.028571427
+      outSlope: 0.97999984
+      tangentMode: 69
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.36
+      value: 0.1034
+      inSlope: 0.97999984
+      outSlope: 0.085833326
+      tangentMode: 69
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.6
+      value: 0.124
+      inSlope: 0.085833326
+      outSlope: 1.160001
+      tangentMode: 69
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.65
+      value: 0.182
+      inSlope: 1.160001
+      outSlope: 6.599993
+      tangentMode: 69
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.68
+      value: 0.38
+      inSlope: 6.599993
+      outSlope: 6.7499957
+      tangentMode: 69
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.72
+      value: 0.65
+      inSlope: 6.7499957
+      outSlope: 4.5000043
+      tangentMode: 69
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.76
+      value: 0.83
+      inSlope: 4.5000043
+      outSlope: 2.8333335
+      tangentMode: 69
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.82
+      value: 1
+      inSlope: 2.8333335
+      outSlope: 0
+      tangentMode: 69
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  generateSlopes: 1
+  generateLakes: 1
+  minLakeSize: 400
+  minLakeDepth: 2
+  seaLevel: 0
+  generateOnStart: 0
+  randomSeedOnStart: 0
+  savedBlocks: []
+  savedBlockCount: {x: 0, y: 0}
+--- !u!114 &7224262982033484048
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a58a9fb31c7ac44eaa1917a754b76f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.VoxelTerrainBrush
+  world: {fileID: 0}
+  terrain: {fileID: 0}
+  targetCamera: {fileID: 0}
+  highlightColor: {r: 1, g: 0.1, b: 0.1, a: 1}
+  lineWidth: 0.04
+  edgeWidthMultiplier: 2
+  highlightMaterial: {fileID: 0}
+  blockedByUI: 1
+  brushActive: 0
+  toggleKey: 16
+  toolbar: {fileID: 0}
+  toolbarButtonId: brush
+  mode: 0
+  groundIcon: {fileID: 21300000, guid: ae15d2410efb431a8f925d933e7751c7, type: 3}
+  waterIcon: {fileID: 21300000, guid: f330fcaa0f7040d88ccf99ad5d12dfa1, type: 3}
+  waterHighlightColor: {r: 0.2, g: 0.6, b: 1, a: 1}
+  groundButtonId: brush_ground
+  waterButtonId: brush_water
+  ownerFaceAlpha: 0.4
+--- !u!114 &8466596537298400345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e7634fc7716b564c9f691ef7e102e86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.VoxelObjectPlacer
+  world: {fileID: 1661074480534572012}
+  terrain: {fileID: 0}
+  targetCamera: {fileID: 0}
+  palette:
+  - {fileID: 5975002981686911566, guid: 12b6af89c31b85c4bb890dacafe724c9, type: 3}
+  - {fileID: 2863694520629783815, guid: 7816cbfdea2aeec498e133b61885341c, type: 3}
+  - {fileID: 4691046528867548305, guid: 70ad350777112954a9a4e4842ada52ba, type: 3}
+  - {fileID: 7015445126133604013, guid: d55f4b79f751a374fa32088502e3dc61, type: 3}
+  category: 0
+  selected: 0
+  placerActive: 0
+  toggleKey: 30
+  rotateKey: 32
+  brush: {fileID: 0}
+  toolbar: {fileID: 0}
+  toolbarButtonId: place
+  addToolbarButton: 1
+  toolbarIcon: {fileID: 21300000, guid: dcabfd089e9785e4c9db1379130e9da8, type: 3}
+  toolbarTooltip: Decorations (P)
+  validColor: {r: 0.3, g: 1, b: 0.4, a: 1}
+  invalidColor: {r: 1, g: 0.25, b: 0.2, a: 1}
+  slotColor: {r: 1, g: 1, b: 1, a: 0.6}
+  previewAlpha: 0.45
+  previewTint: 0.45
+  slotMarkerSize: 0.09
+  blockedByUI: 1
