@@ -13,9 +13,10 @@ namespace TerrainEditor
     /// glides over hills, and it is kept inside the world bounds.
     ///
     /// Mouse: middle drag rotates (left/right turns, up/down tilts), Shift + middle drag or right drag pans
-    /// (right drag only while the brush is off, because the brush uses right click), scroll zooms toward the
+    /// (right drag always, except during a brush stroke or right after cancelling one), scroll zooms toward the
     /// cursor, and moving the cursor near a screen edge pans when Edge Scroll is on, faster the closer it gets.
-    /// Keys: WASD / arrows pan, Q / E rotate, R / F zoom, Shift pans faster.
+    /// Keys: WASD / arrows pan, Q / E rotate, Shift pans faster. Zoom is on the scroll wheel only (R is the
+    /// placers' rotate key).
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Camera))]
@@ -112,7 +113,7 @@ namespace TerrainEditor
         {
             if (!hasBounds) UpdateBounds(); // a world generated at Start may only have meshes now
 
-            ReadInput(out Vector2 pointer, out Vector2 move, out float rotateKeys, out float zoomKeys,
+            ReadInput(out Vector2 pointer, out Vector2 move, out float rotateKeys,
                       out float scroll, out bool middleHeld, out bool rightHeld, out bool fast);
 
             // Scrolling over UI (e.g. the toolbar) shouldn't zoom the map.
@@ -129,12 +130,13 @@ namespace TerrainEditor
             Vector3 forward = yawRot * Vector3.forward;
 
             bool brushOn = brush != null && brush.isActiveAndEnabled && brush.BrushActive;
-            bool dragPan = (middleHeld && fast) || (rightHeld && !brushOn);
+            bool brushBusy = brushOn && (brush.StrokeActive || brush.SuppressRightDrag);
+            bool dragPan = (middleHeld && fast) || (rightHeld && !brushBusy);
             bool dragRotate = middleHeld && !fast;
 
             // Keyboard and edge pan.
             Vector2 pan = move;
-            if (edgeScroll && !middleHeld && !rightHeld && PointerInsideScreen(pointer))
+            if (edgeScroll && !middleHeld && !rightHeld && !(brushOn && (brush.StrokeActive || brush.Selecting)) && PointerInsideScreen(pointer))
             {
                 float zone = Mathf.Max(1f, edgeZone * Screen.height);
                 pan.x += EdgeStrength(Screen.width - pointer.x, zone) - EdgeStrength(pointer.x, zone);
@@ -160,8 +162,8 @@ namespace TerrainEditor
             targetYaw += rotateKeys * keyRotateSpeed * dt;
             targetPitch = Mathf.Clamp(targetPitch, minPitch, maxPitch);
 
-            // Zoom: scroll notches plus R / F held.
-            float zoomAmount = scroll + zoomKeys * dt * 4f;
+            // Zoom: scroll notches.
+            float zoomAmount = scroll;
             if (Mathf.Abs(zoomAmount) > 0.0001f)
             {
                 float newDistance = Mathf.Clamp(targetDistance * Mathf.Pow(1f - zoomStep, zoomAmount), minDistance, maxDistance);
@@ -178,7 +180,10 @@ namespace TerrainEditor
             }
 
             ClampFocus();
-            targetFocus.y = GroundHeight(targetFocus, targetFocus.y);
+            // While a brush stroke runs the terrain changes under the cursor: keep the camera height still,
+            // or raising the ground would lift the camera and feed back into the stroke.
+            holdHeight = brushOn && brush.StrokeActive;
+            if (!holdHeight) targetFocus.y = GroundHeight(targetFocus, targetFocus.y);
 
             // Ease toward the targets.
             float k = smoothing > 0f ? 1f - Mathf.Exp(-smoothing * dt) : 1f;
@@ -190,13 +195,15 @@ namespace TerrainEditor
             ApplyTransform();
         }
 
+        private bool holdHeight; // a brush stroke is running: don't follow the ground
+
         private void ApplyTransform()
         {
             Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 pos = focus - rot * Vector3.forward * distance;
 
             // Don't dip into a hill between the focus and the camera.
-            float ground = GroundHeight(pos, float.NegativeInfinity);
+            float ground = holdHeight ? float.NegativeInfinity : GroundHeight(pos, float.NegativeInfinity);
             if (!float.IsNegativeInfinity(ground) && pos.y < ground + minClearance)
                 pos.y = ground + minClearance;
 
@@ -263,15 +270,15 @@ namespace TerrainEditor
         private static bool PointerInsideScreen(Vector2 p) =>
             Application.isFocused && p.x >= 0f && p.y >= 0f && p.x <= Screen.width && p.y <= Screen.height;
 
-        private static void ReadInput(out Vector2 pointer, out Vector2 move, out float rotate, out float zoom,
+        private static void ReadInput(out Vector2 pointer, out Vector2 move, out float rotate,
                                       out float scroll, out bool middle, out bool right, out bool fast)
         {
             pointer = move = default;
-            rotate = zoom = scroll = 0f;
+            rotate = scroll = 0f;
             middle = right = fast = false;
 #if ENABLE_INPUT_SYSTEM
             Keyboard kb = Keyboard.current;
-            if (kb != null)
+            if (kb != null && !RTSTools.TypingInUI) // typing in a UI field: the keys are text
             {
                 if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
                 if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
@@ -279,8 +286,6 @@ namespace TerrainEditor
                 if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.y += 1f;
                 if (kb.qKey.isPressed) rotate -= 1f;
                 if (kb.eKey.isPressed) rotate += 1f;
-                if (kb.rKey.isPressed) zoom += 1f;
-                if (kb.fKey.isPressed) zoom -= 1f;
                 fast = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
             }
             Mouse mouse = Mouse.current;
@@ -300,7 +305,6 @@ namespace TerrainEditor
                 (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) -
                 (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1f : 0f));
             rotate = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
-            zoom = (Input.GetKey(KeyCode.R) ? 1f : 0f) - (Input.GetKey(KeyCode.F) ? 1f : 0f);
             fast = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             pointer = Input.mousePosition;
             scroll = Input.mouseScrollDelta.y;

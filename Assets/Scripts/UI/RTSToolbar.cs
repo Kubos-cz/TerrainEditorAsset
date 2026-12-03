@@ -4,9 +4,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
 using UnityEngine.UI;
-#if ENABLE_INPUT_SYSTEM
-using UnityEngine.InputSystem.UI;
-#endif
 
 namespace TerrainEditor
 {
@@ -57,17 +54,16 @@ namespace TerrainEditor
 
         [SerializeField] private List<RTSToolbarIcon> icons = DefaultIcons(null);
 
-        /// <summary>The brush and decoration placer on/off buttons followed by blank placeholder buttons in groups.</summary>
+        /// <summary>The default tools: Rail, Stops, Signals, Engines | Decorations | Brush. The rail, stop, signal and train
+        /// buttons get their icons from their tools when the game starts.</summary>
         private static List<RTSToolbarIcon> DefaultIcons(Sprite brushIcon, Sprite placeIcon = null) => new List<RTSToolbarIcon>
         {
-            new RTSToolbarIcon { id = "brush", icon = brushIcon, tooltip = "Terrain Brush (B)", toggle = true },
-            new RTSToolbarIcon { id = "place", icon = placeIcon, tooltip = "Decorations (P)", toggle = true },
-            new RTSToolbarIcon { id = "empty2", tooltip = "" },
-            new RTSToolbarIcon { id = "empty3", tooltip = "", separatorBefore = true },
-            new RTSToolbarIcon { id = "empty4", tooltip = "" },
-            new RTSToolbarIcon { id = "empty5", tooltip = "", separatorBefore = true },
-            new RTSToolbarIcon { id = "empty6", tooltip = "" },
-            new RTSToolbarIcon { id = "empty7", tooltip = "", separatorBefore = true },
+            new RTSToolbarIcon { id = "rail", tooltip = "Railroad (T)", toggle = true },
+            new RTSToolbarIcon { id = "stop", tooltip = "Stops (U)", toggle = true },
+            new RTSToolbarIcon { id = "signal", tooltip = "Signals (I)", toggle = true },
+            new RTSToolbarIcon { id = "train", tooltip = "Engines (Y)", toggle = true },
+            new RTSToolbarIcon { id = "place", icon = placeIcon, tooltip = "Decorations (P)", toggle = true, separatorBefore = true },
+            new RTSToolbarIcon { id = "brush", icon = brushIcon, tooltip = "Terrain Brush (B)", toggle = true, separatorBefore = true },
         };
 
 #if UNITY_EDITOR
@@ -75,6 +71,17 @@ namespace TerrainEditor
         {
             icons = DefaultIcons(UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(BrushIconPath),
                                  UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(PlaceIconPath));
+        }
+
+        /// <summary>Sets the buttons back to the defaults, keeping the brush and decoration icons.</summary>
+        public void ResetIconsToDefaults()
+        {
+            Sprite brush = Get("brush")?.icon;
+            Sprite place = Get("place")?.icon;
+            if (brush == null) brush = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(BrushIconPath);
+            if (place == null) place = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(PlaceIconPath);
+            icons = DefaultIcons(brush, place);
+            Rebuild();
         }
 #endif
 
@@ -125,9 +132,7 @@ namespace TerrainEditor
         private string subOwnerId;
         private readonly List<RTSToolbarIcon> subIcons = new List<RTSToolbarIcon>();
         private readonly List<Button> subButtons = new List<Button>();
-        private readonly List<UnityEngine.Object> generated = new List<UnityEngine.Object>();
-        private Sprite frameSprite, buttonSprite, pressedSprite, wellSprite, separatorSprite;
-        private Font font;
+        private RTSUISkin skin;
 
         #region Public API
 
@@ -256,9 +261,8 @@ namespace TerrainEditor
 
         private void Awake()
         {
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            CreateSprites();
-            EnsureEventSystem();
+            skin = new RTSUISkin(frameColor, buttonColor, iconBackColor, pixelScale);
+            RTSUISkin.EnsureEventSystem();
             BuildBar();
             Rebuild();
         }
@@ -268,45 +272,16 @@ namespace TerrainEditor
             if (subBar != null && subBar.gameObject.activeSelf) PositionSubBar();
         }
 
-        private void OnDestroy()
-        {
-            foreach (UnityEngine.Object o in generated)
-                if (o != null) Destroy(o);
-            generated.Clear();
-        }
-
-        private static void EnsureEventSystem()
-        {
-            if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null) return;
-            var go = new GameObject("EventSystem", typeof(EventSystem));
-#if ENABLE_INPUT_SYSTEM
-            go.AddComponent<InputSystemUIInputModule>();
-#else
-            go.AddComponent<StandaloneInputModule>();
-#endif
-        }
+        private void OnDestroy() => skin?.Dispose();
 
         private void BuildBar()
         {
             // Own overlay canvas, scaled with the screen height so the bar keeps its chunky proportions.
-            var canvasGo = new GameObject("RTS Toolbar Canvas", typeof(RectTransform));
-            canvasGo.transform.SetParent(transform, false);
-            canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = sortingOrder;
-            canvas.pixelPerfect = true;
-            var scaler = canvasGo.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(referenceHeight * 16f / 9f, referenceHeight);
-            scaler.matchWidthOrHeight = 1f;
-            canvasGo.AddComponent<GraphicRaycaster>();
+            canvas = RTSUISkin.OverlayCanvas("RTS Toolbar Canvas", transform, sortingOrder, referenceHeight);
 
             // Frame.
-            bar = NewRect("Bar", canvasGo.transform);
-            Image frame = bar.gameObject.AddComponent<Image>();
-            frame.sprite = frameSprite;
-            frame.type = Image.Type.Sliced;
-            frame.pixelsPerUnitMultiplier = 1f / pixelScale;
+            bar = NewRect("Bar", canvas.transform);
+            skin.BarFrame(bar);
 
             float height = buttonSize + framePadding * 2f;
             switch (alignment)
@@ -347,7 +322,7 @@ namespace TerrainEditor
             tipRect.anchoredPosition = new Vector2(0f, 4f);
             tipRect.sizeDelta = new Vector2(400f, 24f);
             tooltipText = tipRect.gameObject.AddComponent<Text>();
-            tooltipText.font = font;
+            tooltipText.font = skin.Font;
             tooltipText.fontSize = 18;
             tooltipText.fontStyle = FontStyle.Bold;
             tooltipText.alignment = TextAnchor.LowerCenter;
@@ -373,41 +348,8 @@ namespace TerrainEditor
         /// <summary>One bevelled square button with its sunken icon well, under <paramref name="parent"/>.</summary>
         private Button BuildButton(RTSToolbarIcon item, RectTransform parent, string name)
         {
-            RectTransform rt = NewRect(name, parent);
-            rt.sizeDelta = new Vector2(buttonSize, buttonSize);
-
-            Image face = rt.gameObject.AddComponent<Image>();
-            face.sprite = buttonSprite;
-            face.type = Image.Type.Sliced;
-            face.pixelsPerUnitMultiplier = 1f / pixelScale;
-
-            var button = rt.gameObject.AddComponent<Button>();
-            button.targetGraphic = face;
-            button.transition = Selectable.Transition.SpriteSwap;
-            button.spriteState = new SpriteState { pressedSprite = pressedSprite, selectedSprite = buttonSprite, highlightedSprite = buttonSprite };
-            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            Button button = skin.IconButton(parent, item.icon, buttonSize, name); // no icon: a blank placeholder
             button.interactable = item.interactable;
-
-            // Dark sunken well behind the icon, like the old bars.
-            float inset = 3f * pixelScale;
-            RectTransform well = NewRect("Well", rt);
-            Stretch(well, inset);
-            Image wellImage = well.gameObject.AddComponent<Image>();
-            wellImage.sprite = wellSprite;
-            wellImage.type = Image.Type.Sliced;
-            wellImage.pixelsPerUnitMultiplier = 1f / pixelScale;
-            wellImage.raycastTarget = false;
-
-            RectTransform content = NewRect("Icon", well);
-            Stretch(content, 2f * pixelScale);
-            if (item.icon != null)
-            {
-                Image img = content.gameObject.AddComponent<Image>();
-                img.sprite = item.icon;
-                img.preserveAspect = true;
-                img.raycastTarget = false;
-            }
-            // No icon: a blank placeholder button (just the empty well).
             return button;
         }
 
@@ -415,10 +357,7 @@ namespace TerrainEditor
         private void BuildSubBar()
         {
             subBar = NewRect("SubBar", bar);
-            Image frame = subBar.gameObject.AddComponent<Image>();
-            frame.sprite = frameSprite;
-            frame.type = Image.Type.Sliced;
-            frame.pixelsPerUnitMultiplier = 1f / pixelScale;
+            skin.BarFrame(subBar);
             subBar.anchorMin = subBar.anchorMax = new Vector2(0f, 1f);
             subBar.pivot = new Vector2(0.5f, 0f);
             subBar.sizeDelta = new Vector2(0f, buttonSize + framePadding * 2f);
@@ -488,16 +427,7 @@ namespace TerrainEditor
 
         private void CreateSeparator() => CreateSeparator(row);
 
-        private void CreateSeparator(RectTransform parent)
-        {
-            RectTransform rt = NewRect("Separator", parent);
-            rt.sizeDelta = new Vector2(4f * pixelScale, buttonSize);
-            Image img = rt.gameObject.AddComponent<Image>();
-            img.sprite = separatorSprite;
-            img.type = Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = 1f / pixelScale;
-            img.raycastTarget = false;
-        }
+        private void CreateSeparator(RectTransform parent) => skin.Separator(parent, buttonSize);
 
         private void OnButtonClicked(int index)
         {
@@ -523,16 +453,7 @@ namespace TerrainEditor
         private void ApplyToggleVisual(Button button, RTSToolbarIcon item)
         {
             if (button == null) return;
-            bool on = item.toggle && item.isOn;
-            Sprite face = on ? pressedSprite : buttonSprite;
-            ((Image)button.targetGraphic).sprite = face;
-            button.spriteState = new SpriteState
-            {
-                pressedSprite = pressedSprite,
-                selectedSprite = face,
-                highlightedSprite = face,
-                disabledSprite = face,
-            };
+            skin.SetPushed(button, item.toggle && item.isOn);
         }
 
         internal void ShowTooltip(int index)
@@ -556,131 +477,15 @@ namespace TerrainEditor
 
         #endregion
 
-        #region Pixel-art sprites
-
-        // All graphics are tiny pixel-art textures, 9-sliced so they stretch without blurring the bevels.
-
-        private void CreateSprites()
-        {
-            frameSprite = MakeSprite("RTSToolbarFrame", 16, 6, frameColor, DrawFrame);
-            buttonSprite = MakeSprite("RTSToolbarButton", 8, 3, buttonColor, (x, y, s) => Bevel(x, y, s, false));
-            pressedSprite = MakeSprite("RTSToolbarButtonPressed", 8, 3, buttonColor, (x, y, s) => Bevel(x, y, s, true));
-            wellSprite = MakeSprite("RTSToolbarWell", 6, 2, iconBackColor, DrawWell);
-            separatorSprite = MakeSprite("RTSToolbarSeparator", 4, 1, frameColor, DrawSeparator);
-        }
-
-        private Sprite MakeSprite(string name, int size, int border, Color baseColor, Func<int, int, int, Color> shade)
-        {
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            {
-                name = name,
-                filterMode = FilterMode.Point,
-                wrapMode = TextureWrapMode.Clamp,
-                hideFlags = HideFlags.DontSave,
-            };
-            var px = new Color[size * size];
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    Color f = shade(x, y, size);
-                    px[x + y * size] = new Color(Mathf.Clamp01(baseColor.r * f.r), Mathf.Clamp01(baseColor.g * f.g),
-                                                 Mathf.Clamp01(baseColor.b * f.b), baseColor.a * f.a);
-                }
-            tex.SetPixels(px);
-            tex.Apply(false, true);
-            var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
-                                       SpriteMeshType.FullRect, new Vector4(border, border, border, border));
-            sprite.name = name;
-            generated.Add(tex);
-            generated.Add(sprite);
-            return sprite;
-        }
-
-        // Shade factors, multiplied into the base colour when the texture is drawn.
-        private static readonly Color Light = new Color(1.45f, 1.45f, 1.45f, 1f);
-        private static readonly Color Mid = Color.white;
-        private static readonly Color Dark = new Color(0.55f, 0.55f, 0.55f, 1f);
-        private static readonly Color Black = new Color(0.08f, 0.08f, 0.1f, 1f);
-
-        /// <summary>Steel frame: black outline, raised bevel, an inner groove and a rivet in each corner.</summary>
-        private static Color DrawFrame(int x, int y, int s)
-        {
-            int m = s - 1;
-            if (x == 0 || y == 0 || x == m || y == m) return Black;
-
-            // Rivets (2x2 with a highlight) in the corners of the frame border.
-            if (IsRivet(x, y, 2) || IsRivet(m - x, y, 2) || IsRivet(x, m - y, 2) || IsRivet(m - x, m - y, 2))
-            {
-                bool topLeftPixel = (x == 2 || x == m - 3) && (y == 3 || y == m - 2);
-                return topLeftPixel ? Light : Dark;
-            }
-
-            if (x == 1 || y == m - 1) return Light;   // raised: lit from the top left
-            if (x == m - 1 || y == 1) return Dark;
-
-            // Inner groove where the frame meets the face.
-            if (x == 5 && y >= 5 && y <= m - 5 || y == m - 5 && x >= 5 && x <= m - 5) return Dark;
-            if (x == m - 5 && y >= 5 && y <= m - 5 || y == 5 && x >= 5 && x <= m - 5) return Light;
-            return Mid;
-        }
-
-        private static bool IsRivet(int x, int y, int at) => (x == at || x == at + 1) && (y == at || y == at + 1);
-
-        /// <summary>Square button: black outline and a 2-pixel bevel, inverted when pressed.</summary>
-        private static Color Bevel(int x, int y, int s, bool pressed)
-        {
-            int m = s - 1;
-            if (x == 0 || y == 0 || x == m || y == m) return Black;
-            bool topLeft = x <= 2 || y >= m - 2;
-            bool bottomRight = x >= m - 2 || y <= 2;
-            if (topLeft && !bottomRight) return pressed ? Dark : Light;
-            if (bottomRight && !topLeft) return pressed ? Light : Dark;
-            if (topLeft && bottomRight) return Mid; // the two diagonal corners
-            return pressed ? new Color(0.85f, 0.85f, 0.85f, 1f) : Mid;
-        }
-
-        /// <summary>Sunken well behind an icon: dark top-left, light bottom-right.</summary>
-        private static Color DrawWell(int x, int y, int s)
-        {
-            int m = s - 1;
-            if (x == 0 || y == m) return Black;
-            if (x == m || y == 0) return Light;
-            return Mid;
-        }
-
-        /// <summary>Vertical groove between button groups.</summary>
-        private static Color DrawSeparator(int x, int y, int s)
-        {
-            if (x == 1) return Dark;
-            if (x == 2) return Light;
-            return new Color(1f, 1f, 1f, 0f);
-        }
-
-        #endregion
-
         #region Helpers
 
-        private static RectTransform NewRect(string name, Transform parent)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.layer = 5; // UI
-            go.transform.SetParent(parent, false);
-            return (RectTransform)go.transform;
-        }
+        private static RectTransform NewRect(string name, Transform parent) => RTSUISkin.NewRect(name, parent);
 
         private static void SetAnchors(RectTransform rt, float minX, float maxX, Vector2 pivot)
         {
             rt.anchorMin = new Vector2(minX, 0f);
             rt.anchorMax = new Vector2(maxX, 0f);
             rt.pivot = pivot;
-        }
-
-        private static void Stretch(RectTransform rt, float inset)
-        {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(inset, inset);
-            rt.offsetMax = new Vector2(-inset, -inset);
         }
 
         #endregion

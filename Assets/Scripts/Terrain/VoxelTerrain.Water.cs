@@ -74,6 +74,7 @@ namespace TerrainEditor
         /// </summary>
         public bool TryAddWater(VoxelHit hit)
         {
+            LastEditRefusal = null;
             int x = hit.column.x, z = hit.column.y;
             VoxelTerrain target = this;
             int tx = x, tz = z, level;
@@ -90,7 +91,7 @@ namespace TerrainEditor
 
             if (level > target.maxHeight || target.GetMinHeight(tx, tz) >= level) return false;
             if (target.HasWater(tx, tz) && target.GetWater(tx, tz) >= level) return false;
-            target.SetWater(tx, tz, level);
+            if (!target.Commit(tx, tz, target.CopyCorners(tx, tz), level)) return false;
             target.RebuildAround(tx, tz);
             return true;
         }
@@ -101,10 +102,11 @@ namespace TerrainEditor
         /// </summary>
         public bool TryRemoveWater(VoxelHit hit)
         {
+            LastEditRefusal = null;
             if (!hit.isWater) return false;
             int x = hit.column.x, z = hit.column.y;
             int level = GetWater(x, z) - 1;
-            SetWater(x, z, level > GetMinHeight(x, z) ? level : 0);
+            if (!Commit(x, z, CopyCorners(x, z), level > GetMinHeight(x, z) ? level : 0)) return false;
             RebuildAround(x, z);
             return true;
         }
@@ -151,6 +153,7 @@ namespace TerrainEditor
         /// </summary>
         public bool FloodWater(int x, int z, int level, int maxColumns = DefaultMaxFloodColumns)
         {
+            LastEditRefusal = null;
             level = Mathf.Clamp(level, 0, maxHeight);
             if (!InBounds(x, z) || GetMinHeight(x, z) >= level || GetWater(x, z) >= level) return false;
 
@@ -175,6 +178,11 @@ namespace TerrainEditor
                 }
             }
 
+            // All or nothing: one refused column refuses the flood.
+            foreach (Cell c in cells)
+                if (c.t.GetWater(c.x, c.z) < level && !c.t.EditAllowed(c.x, c.z, c.t.CopyCorners(c.x, c.z), level))
+                    return false;
+
             var changed = new HashSet<VoxelTerrain>();
             foreach (Cell c in cells)
             {
@@ -189,6 +197,7 @@ namespace TerrainEditor
         /// <summary>Removes the connected body of water that column (x, z) belongs to. Changed blocks are rebuilt.</summary>
         public bool DrainWater(int x, int z)
         {
+            LastEditRefusal = null;
             if (!InBounds(x, z) || GetWater(x, z) <= 0) return false;
 
             var visited = new HashSet<(VoxelTerrain, int)>();

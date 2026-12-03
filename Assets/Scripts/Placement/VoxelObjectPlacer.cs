@@ -16,13 +16,15 @@ namespace TerrainEditor
     /// default: trees, bushes, rocks). Pick one there or with the number keys 1-9. Hovering a top face shows its
     /// 5 slots as small markers and a see-through preview of the object snapped to the nearest slot it fits:
     /// tinted green when it can go there, red when it can't. Left click places, right click removes the object in
-    /// the nearest occupied slot, R turns the next placement by 90 degrees.
+    /// the nearest occupied slot (or a multi-tile object, e.g. a long track, covering the face), R turns the next
+    /// placement by 90 degrees. Validity comes from VoxelTerrain.CanPlace with the current rotation, so footprints and
+    /// tag rules show in the preview (red with "Track in the way").
     ///
-    /// Put it on the VoxelWorld (or a standalone terrain). Switching it on switches the
-    /// <see cref="VoxelTerrainBrush"/> off, and switching the brush on switches the placer off.
+    /// Put it on the VoxelWorld (or a standalone terrain). There can be one placer per category, each with its own
+    /// toolbar button, row and toggle key (e.g. the decorations' box button and the stops' button). Track is laid
+    /// with the <see cref="TrackTool"/> instead. Only one tool is on at a time (<see cref="RTSTools"/>).
     /// </summary>
-    [DisallowMultipleComponent]
-    public class VoxelObjectPlacer : MonoBehaviour
+    public class VoxelObjectPlacer : MonoBehaviour, IRTSTool
     {
         /// <summary>Default icon of the placer's toolbar button.</summary>
         public const string BoxIconPath = "Assets/Textures/Icons/Icon_Box.png";
@@ -50,8 +52,6 @@ namespace TerrainEditor
         [SerializeField] private KeyCode toggleKey = KeyCode.P;
         [SerializeField] private KeyCode rotateKey = KeyCode.R;
 #endif
-        [Tooltip("Brush that is switched off while placing. If empty, the first VoxelTerrainBrush in the scene is used.")]
-        [SerializeField] private VoxelTerrainBrush brush;
 
         [Header("Toolbar")]
         [Tooltip("Toolbar for the placer's button and its object row. If empty, the first RTSToolbar in the scene is used.")]
@@ -111,12 +111,14 @@ namespace TerrainEditor
             set
             {
                 placerActive = value;
-                if (value && brush != null && brush.BrushActive) brush.BrushActive = false;
+                if (value) RTSTools.Activate(this); // one tool at a time
                 if (!value) { hasHover = false; HideGhost(); }
                 if (toolbar != null) toolbar.SetToggled(toolbarButtonId, value);
                 UpdateObjectBar();
             }
         }
+
+        bool IRTSTool.ToolActive { get => placerActive; set => PlacerActive = value; }
 
         public IReadOnlyList<VoxelPlaceable> Palette => palette;
 
@@ -188,7 +190,6 @@ namespace TerrainEditor
             if (world == null && terrain != null) world = terrain.World;
             if (world == null && terrain == null) world = FindAnyObjectByType<VoxelWorld>();
             if (world == null && terrain == null) terrain = FindAnyObjectByType<VoxelTerrain>();
-            if (brush == null) brush = FindAnyObjectByType<VoxelTerrainBrush>();
         }
 
         private void Start()
@@ -204,6 +205,7 @@ namespace TerrainEditor
 
         private void OnEnable()
         {
+            RTSTools.Register(this);
             markerMesh = new Mesh { name = "VoxelSlotMarkers", hideFlags = HideFlags.DontSave };
             markerMesh.MarkDynamic();
             Shader shader = Shader.Find("Sprites/Default");
@@ -212,6 +214,7 @@ namespace TerrainEditor
 
         private void OnDisable()
         {
+            RTSTools.Unregister(this);
             hasHover = false;
             DestroyGhost();
             DestroySafe(markerMesh);
@@ -329,7 +332,6 @@ namespace TerrainEditor
             hasHover = false;
             hoverReason = null;
             if (KeyPressed(toggleKey)) PlacerActive = !placerActive;
-            if (placerActive && brush != null && brush.BrushActive) PlacerActive = false; // brush took over
             if (!placerActive) { HideGhost(); return; }
 
             List<int> items = Offered();
@@ -349,22 +351,23 @@ namespace TerrainEditor
             int x = hover.column.x, z = hover.column.y;
             VoxelPlaceable prefab = Selected;
 
-            if (removePressed && hoverBlock.FindOccupiedSlot(hover, out VoxelSlot occupied))
+            // Removes the nearest object of the face, or a multi-tile object (e.g. a long track) covering it.
+            if (removePressed && hoverBlock.FindObjectToRemove(hover, out VoxelObjectRef target))
             {
-                hoverBlock.RemoveObject(x, z, occupied);
-                Removed?.Invoke(hoverBlock, hover.column, occupied);
+                target.terrain.RemoveObject(target.column.x, target.column.y, target.slot);
+                Removed?.Invoke(target.terrain, target.column, target.slot);
             }
 
             hasHover = true;
             bool slotFound = hoverBlock.FindSlot(hover, prefab, out hoverSlot);
-            hoverValid = slotFound && hoverBlock.CanPlace(prefab, x, z, hoverSlot, out hoverReason);
+            hoverValid = slotFound && hoverBlock.CanPlace(prefab, x, z, hoverSlot, rotation, out hoverReason);
             if (!slotFound) hoverReason = prefab == null ? "Nothing selected" : "No slot it fits";
 
             if (placePressed && hoverValid)
             {
                 GameObject go = hoverBlock.PlaceObject(prefab, x, z, hoverSlot, rotation);
                 if (go != null) Placed?.Invoke(go, hoverBlock, hover.column, hoverSlot);
-                hoverValid = hoverBlock.CanPlace(prefab, x, z, hoverSlot, out hoverReason);
+                hoverValid = hoverBlock.CanPlace(prefab, x, z, hoverSlot, rotation, out hoverReason);
             }
 
             DrawSlotMarkers(cam);
@@ -431,7 +434,7 @@ namespace TerrainEditor
                     Material src = mats[i];
                     if (src == null || !copies.TryGetValue(src, out Material copy))
                     {
-                        copy = MakeSeeThrough(src);
+                        copy = MakeSeeThrough(src, ref ghostFallbackMaterial);
                         if (src != null) copies[src] = copy;
                         ghostMaterials.Add(copy);
                         ghostBaseColors.Add(BaseColor(src));
@@ -451,9 +454,10 @@ namespace TerrainEditor
 
         /// <summary>
         /// Transparent copy of a URP Lit / Simple Lit / Unlit material (same shader, switched to the Transparent
-        /// surface type). Other shaders get an unlit transparent material instead.
+        /// surface type). Other shaders get an unlit transparent material instead, made from
+        /// <paramref name="ghostFallbackMaterial"/> (created on first use; the caller destroys it).
         /// </summary>
-        private Material MakeSeeThrough(Material src)
+        internal static Material MakeSeeThrough(Material src, ref Material ghostFallbackMaterial)
         {
             Material m;
             if (src != null && src.HasProperty("_Surface") && src.HasProperty("_BaseColor"))
@@ -492,7 +496,7 @@ namespace TerrainEditor
             return m;
         }
 
-        private static Color BaseColor(Material m)
+        internal static Color BaseColor(Material m)
         {
             if (m == null) return Color.white;
             if (m.HasProperty("_BaseColor")) return m.GetColor("_BaseColor");
@@ -582,12 +586,14 @@ namespace TerrainEditor
         private static bool KeyPressed(Key key)
         {
             Keyboard kb = Keyboard.current;
+            if (RTSTools.TypingInUI) return false; // typing in a UI field: the keys are text
             return kb != null && key != Key.None && kb[key].wasPressedThisFrame;
         }
 
         private static bool DigitPressed(int digit)
         {
             Keyboard kb = Keyboard.current;
+            if (RTSTools.TypingInUI) return false; // typing in a UI field: the keys are text
             return kb != null && kb[Key.Digit1 + (digit - 1)].wasPressedThisFrame;
         }
 

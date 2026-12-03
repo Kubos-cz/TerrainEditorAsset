@@ -14,16 +14,34 @@ namespace TerrainEditor
         public const int SlotsPerFace = 5;
 
         [System.Serializable]
-        private class PlacedObject
+        internal class PlacedObject
         {
             public int x, z;
             public VoxelSlot slot;
             public int rotation;          // quarter turns, 0-3
             public VoxelPlaceable prefab; // what was placed (for saving/loading or rebuilding)
             public GameObject instance;
+            // Track pieces only (docs/TrackBuilding.md): the whole-voxel height the bed sits on at the pivot.
+            public int level;
+            public bool hasLevel;
+            public int trackFlags; // ElectrifiedFlag, room for later track options
         }
 
+        /// <summary>Bit of a track piece's flags: it has overhead wires (docs/TrackBuilding.md section 2.7).</summary>
+        public const int ElectrifiedFlag = 1;
+        /// <summary>
+        /// Bit of a track piece's flags: its points are set to reverse (docs/RailNetwork.md section 3.3). Changing it
+        /// doesn't rebuild the network or the structures.
+        /// </summary>
+        public const int PointsFlag = 2;
+
+        /// <summary>Raised when the points of a placed piece are set (the piece's instance).</summary>
+        public static event System.Action<GameObject> PointsChanged;
+
         [SerializeField, HideInInspector] private List<PlacedObject> placedObjects = new List<PlacedObject>();
+
+        /// <summary>The placed objects, for systems that mirror them (e.g. the rail network).</summary>
+        internal IReadOnlyList<PlacedObject> PlacedObjects => placedObjects;
 
         /// <summary>Number of objects placed on this terrain.</summary>
         public int PlacedObjectCount => placedObjects.Count;
@@ -111,12 +129,31 @@ namespace TerrainEditor
             return new Pose(transform.TransformPoint(localPos), transform.rotation * local);
         }
 
-        /// <summary>Pose for a placeable, using its own surface/water/offset settings.</summary>
-        public Pose GetSlotPose(int x, int z, VoxelSlot slot, int rotation, VoxelPlaceable placeable) =>
-            placeable == null
-                ? GetSlotPose(x, z, slot, rotation)
-                : GetSlotPose(x, z, slot, rotation, placeable.AlignToSurface,
-                              placeable.Water != VoxelWaterRule.LandOnly, placeable.HeightOffset);
+        /// <summary>
+        /// Pose for a placeable, using its own surface/water/offset settings. A track piece is posed at the level of
+        /// the face's top, as <see cref="PlaceObject"/> places it.
+        /// </summary>
+        public Pose GetSlotPose(int x, int z, VoxelSlot slot, int rotation, VoxelPlaceable placeable)
+        {
+            if (placeable == null) return GetSlotPose(x, z, slot, rotation);
+            if (IsTrack(placeable)) return GetTrackPose(x, z, rotation, GetHeight(x, z));
+            return GetSlotPose(x, z, slot, rotation, placeable.AlignToSurface,
+                               placeable.Water != VoxelWaterRule.LandOnly, placeable.HeightOffset);
+        }
+
+        /// <summary>Whether a placeable is a track piece: it has its own level instead of lying on the face.</summary>
+        public static bool IsTrack(VoxelPlaceable prefab) =>
+            prefab != null && prefab.Category == VoxelPlaceableCategory.Track && prefab.TryGetComponent(out TrackPiece _);
+
+        /// <summary>
+        /// World pose of a track piece's pivot on tile (x, z) at a level: the tile centre, <paramref name="level"/>
+        /// voxels up, turned by <paramref name="rotation"/> quarter turns and never tilted.
+        /// </summary>
+        public Pose GetTrackPose(int x, int z, int rotation, int level)
+        {
+            var local = new Vector3(x + 0.5f, level, z + 0.5f) * voxelSize;
+            return new Pose(transform.TransformPoint(local), transform.rotation * Quaternion.Euler(0f, rotation * 90f, 0f));
+        }
 
         /// <summary>World-space position of a slot on the face (or on the water surface over it).</summary>
         public Vector3 GetSlotPosition(int x, int z, VoxelSlot slot, bool onWater = false) =>
@@ -159,7 +196,7 @@ namespace TerrainEditor
             for (int i = 0; i < SlotsPerFace; i++)
             {
                 var s = (VoxelSlot)i;
-                if (GetObject(x, z, s) == null) continue;
+                if (FindOnFace(x, z, s) == null) continue;
                 float dist = (SlotCellPosition(s) - p).sqrMagnitude;
                 if (dist < best) { best = dist; slot = s; found = true; }
             }
@@ -185,53 +222,214 @@ namespace TerrainEditor
         }
 
         /// <summary>
-        /// Whether <paramref name="prefab"/> can go into a slot: the column must have a top face, the slot must be
-        /// free and of a kind the prefab fits, slopes and water must be allowed by the prefab.
-        /// <paramref name="reason"/> says why not (for UI).
+        /// Whether <paramref name="prefab"/> can go into a slot with a placement rotation (quarter turns): the column
+        /// must have a top face, the slot must be of a kind the prefab fits, slopes and water must be allowed by the
+        /// prefab. Every other tile of its footprint must be on the map and allowed too, and no tile may hold an object
+        /// with one of its blocked-by tags ("Track in the way"). The slot must be free, unless what is in it would be
+        /// cleared by the placement (an object with one of its clears tags). With requires tags, an object with one of
+        /// them must cover the tile ("Needs track"). <paramref name="reason"/> says why not (for UI).
         /// </summary>
-        public bool CanPlace(VoxelPlaceable prefab, int x, int z, VoxelSlot slot, out string reason)
+        public bool CanPlace(VoxelPlaceable prefab, int x, int z, VoxelSlot slot, int rotation, out string reason)
         {
             reason = null;
             if (prefab == null) { reason = "Nothing selected"; return false; }
+            if (IsTrack(prefab))
+            {
+                if (slot != VoxelSlot.Center) { reason = "Fits the centre slot only"; return false; }
+                return CanPlaceTrack(prefab, x, z, rotation, GetHeight(x, z), out reason);
+            }
             if (!InBounds(x, z) || GetHeight(x, z) <= 0) { reason = "No face here"; return false; }
             if (!prefab.Fits(slot))
             {
                 reason = slot == VoxelSlot.Center ? "Fits edge slots only" : "Fits the centre slot only";
                 return false;
             }
+            if (!FaceAllows(prefab, x, z, out reason)) return false;
+            if (!CheckFootprint(prefab, x, z, slot, rotation, out reason)) return false;
+            PlacedObject inSlot = FindOnFace(x, z, slot);
+            if (inSlot != null && !HasAnyTag(inSlot, prefab.ClearsTags)) { reason = "Slot taken"; return false; }
+            if (!CheckRequires(prefab, x, z, out reason)) return false;
+            return true;
+        }
+
+        /// <summary>Same as the overload with a rotation, for rotation 0 (enough for single-tile objects).</summary>
+        public bool CanPlace(VoxelPlaceable prefab, int x, int z, VoxelSlot slot, out string reason) =>
+            CanPlace(prefab, x, z, slot, 0, out reason);
+
+        public bool CanPlace(VoxelPlaceable prefab, int x, int z, VoxelSlot slot) => CanPlace(prefab, x, z, slot, 0, out _);
+
+        /// <summary>The water and slope rules of a placeable for the face of column (x, z) of this terrain.</summary>
+        private bool FaceAllows(VoxelPlaceable prefab, int x, int z, out string reason)
+        {
+            reason = null;
             bool wet = HasWater(x, z);
             if (wet && prefab.Water == VoxelWaterRule.LandOnly) { reason = "Can't go on water"; return false; }
             if (!wet && prefab.Water == VoxelWaterRule.WaterOnly) { reason = "Needs water"; return false; }
             if (!wet && !IsFlat(x, z) && !prefab.AllowSlopes) { reason = "Can't go on a slope"; return false; }
-            if (GetObject(x, z, slot) != null) { reason = "Slot taken"; return false; }
             return true;
         }
 
-        public bool CanPlace(VoxelPlaceable prefab, int x, int z, VoxelSlot slot) => CanPlace(prefab, x, z, slot, out _);
-
         /// <summary>
         /// Places a copy of <paramref name="prefab"/> in a slot (as a child of this terrain) and returns it,
-        /// or null if <see cref="CanPlace(VoxelPlaceable,int,int,VoxelSlot,out string)"/> fails.
-        /// In the editor (outside Play mode) the copy keeps its prefab link.
+        /// or null if <see cref="CanPlace(VoxelPlaceable,int,int,VoxelSlot,int,out string)"/> fails. Objects with one
+        /// of the prefab's clears tags on its footprint (e.g. trees under a new track) are removed first.
+        /// In the editor (outside Play mode) the copy keeps its prefab link. A track piece goes at the level of the
+        /// face's top (<see cref="PlaceTrack"/> places it at any level).
         /// </summary>
         public GameObject PlaceObject(VoxelPlaceable prefab, int x, int z, VoxelSlot slot, int rotation = 0)
         {
-            if (!CanPlace(prefab, x, z, slot)) return null;
             rotation = ((rotation % 4) + 4) % 4;
+            if (!CanPlace(prefab, x, z, slot, rotation, out _)) return null;
+            if (IsTrack(prefab)) return PlaceTrack(prefab, x, z, rotation, GetHeight(x, z));
+            ClearFootprint(prefab, x, z, slot, rotation);
 
+            var placed = new PlacedObject { x = x, z = z, slot = slot, rotation = rotation, prefab = prefab };
+            return Spawn(placed, GetSlotPose(x, z, slot, rotation, prefab));
+        }
+
+        private readonly List<TrackTile> trackTiles = new List<TrackTile>();
+
+        /// <summary>
+        /// Whether a track piece can go on tile (x, z) (centre slot) with a rotation at a level (voxels), digging
+        /// cuttings where the ground is only a little too high.
+        /// </summary>
+        public bool CanPlaceTrack(VoxelPlaceable prefab, int x, int z, int rotation, int level, out string reason) =>
+            CanPlaceTrack(prefab, x, z, rotation, level, true, out reason);
+
+        /// <summary>
+        /// The rules of docs/TrackBuilding.md section 2.3: the terrain rules (<see cref="TrackPlacement.Evaluate"/>),
+        /// no other track met (fine cells and levels less than 2 apart), the centre slot free, and no cutting that
+        /// would break another track.
+        /// </summary>
+        public bool CanPlaceTrack(VoxelPlaceable prefab, int x, int z, int rotation, int level, bool autoCut,
+                                  out string reason)
+        {
+            if (!InBounds(x, z)) { reason = "Off the map"; return false; }
+            if (!TrackPlacement.Evaluate(this, prefab, x, z, rotation, level, autoCut, trackTiles, out reason))
+                return false;
+            if (!CheckTrackBlockers(prefab, x, z, rotation, level, trackTiles, out reason)) return false;
+            if (!CheckTrackSlot(prefab, x, z, level, trackTiles, out reason)) return false;
+            foreach (TrackTile tile in trackTiles)
+            {
+                if (tile.type != TrackTileClass.Cut) continue;
+                VoxelTerrain owner = ResolveColumn(tile.column, out int lx, out int lz);
+                var corners = new int[4];
+                for (int c = 0; c < 4; c++) corners[c] = Mathf.Min(owner.GetCorner(lx, lz, c), tile.CutTo);
+                reason = TrackPlacement.CheckGroundChange(owner,
+                    new TrackPlacement.GroundChange { column = tile.column, corners = corners, water = 0 });
+                if (reason != null) return false;
+            }
+            return true;
+        }
+
+        /// <summary>The centre slot rule for track: only tracks too close in height share it badly, and a tunnel
+        /// leaves the face above it alone.</summary>
+        private bool CheckTrackSlot(VoxelPlaceable prefab, int x, int z, int level, List<TrackTile> tiles,
+                                    out string reason)
+        {
+            reason = null;
+            bool tunnel = tiles.Count > 0 && tiles[0].type == TrackTileClass.Tunnel;
+            foreach (PlacedObject p in placedObjects)
+            {
+                if (p.x != x || p.z != z || p.slot != VoxelSlot.Center || p.instance == null) continue;
+                if (IsTrack(p.prefab))
+                {
+                    if (!TrackPlacement.LevelsMeet(prefab, level, p.prefab, p.level)) continue;
+                }
+                else if (tunnel || HasAnyTag(p, prefab.ClearsTags)) continue;
+                reason = "Slot taken";
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Places a track piece at a level: clears what is in its way, digs its cuttings and returns it, or null if
+        /// <see cref="CanPlaceTrack(VoxelPlaceable,int,int,int,int,bool,out string)"/> fails.
+        /// </summary>
+        public GameObject PlaceTrack(VoxelPlaceable prefab, int x, int z, int rotation, int level, bool autoCut = true)
+        {
+            rotation = ((rotation % 4) + 4) % 4;
+            if (!CanPlaceTrack(prefab, x, z, rotation, level, autoCut, out _)) return null;
+            var tiles = new List<TrackTile>(trackTiles); // clearing and digging use the shared list again
+            ClearTrackFootprint(prefab, x, z, rotation, level);
+            foreach (TrackTile tile in tiles)
+            {
+                if (tile.type != TrackTileClass.Cut) continue;
+                VoxelTerrain owner = ResolveColumn(tile.column, out int lx, out int lz);
+                owner.CutColumnTo(lx, lz, tile.CutTo);
+            }
+
+            var placed = new PlacedObject
+            {
+                x = x, z = z, slot = VoxelSlot.Center, rotation = rotation, prefab = prefab,
+                level = level, hasLevel = true,
+            };
+            return Spawn(placed, GetTrackPose(x, z, rotation, level));
+        }
+
+        /// <summary>The track flags of a placed piece of this terrain (0 for anything else).</summary>
+        public int GetTrackFlags(GameObject instance)
+        {
+            PlacedObject p = Find(instance);
+            return p != null ? p.trackFlags : 0;
+        }
+
+        /// <summary>
+        /// Changes the track flags of a placed piece (e.g. <see cref="ElectrifiedFlag"/>); the network and the
+        /// structures pick it up. False if the object isn't a track piece of this terrain.
+        /// </summary>
+        public bool SetTrackFlags(GameObject instance, int flags)
+        {
+            PlacedObject p = Find(instance);
+            if (p == null || !IsTrack(p.prefab)) return false;
+            if (p.trackFlags == flags) return true;
+            p.trackFlags = flags;
+            dataChanged = true;
+            RecordDataChange();
+            Occupancy.Touch();
+            return true;
+        }
+
+        /// <summary>Whether the points of a placed piece of this terrain are set to reverse.</summary>
+        public bool IsPointsReversed(GameObject instance) => (GetTrackFlags(instance) & PointsFlag) != 0;
+
+        /// <summary>
+        /// Sets the points of a placed piece without marking the occupancy map dirty (the track graph doesn't
+        /// change), and raises <see cref="PointsChanged"/>. False if the object isn't a track piece of this terrain.
+        /// </summary>
+        public bool SetPointsReversed(GameObject instance, bool reverse)
+        {
+            PlacedObject p = Find(instance);
+            if (p == null || !IsTrack(p.prefab)) return false;
+            int flags = reverse ? p.trackFlags | PointsFlag : p.trackFlags & ~PointsFlag;
+            if (flags == p.trackFlags) return true;
+            p.trackFlags = flags;
+            dataChanged = true;
+            RecordDataChange();
+            PointsChanged?.Invoke(instance);
+            return true;
+        }
+
+        /// <summary>Instantiates a placed object's prefab as a child of this terrain and lists it.</summary>
+        private GameObject Spawn(PlacedObject placed, Pose pose)
+        {
+            VoxelPlaceable prefab = placed.prefab;
             GameObject go = null;
 #if UNITY_EDITOR
             if (!Application.isPlaying && !IsTransient && UnityEditor.PrefabUtility.IsPartOfPrefabAsset(prefab))
                 go = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab.gameObject, transform);
 #endif
             if (go == null) go = Instantiate(prefab.gameObject, transform);
-            go.name = $"{prefab.DisplayName}_{x}_{z}_{slot}";
+            go.name = $"{prefab.DisplayName}_{placed.x}_{placed.z}_{placed.slot}";
             if (IsTransient) VoxelWorld.SetSaved(go, false); // an unsaved block's objects aren't saved either
 
-            Pose pose = GetSlotPose(x, z, slot, rotation, prefab);
             go.transform.SetPositionAndRotation(pose.position, pose.rotation);
 
-            placedObjects.Add(new PlacedObject { x = x, z = z, slot = slot, rotation = rotation, prefab = prefab, instance = go });
+            placed.instance = go;
+            VoxelOccupancy occupancy = Occupancy; // built (if stale) before the new object is listed, then updated
+            placedObjects.Add(placed);
+            occupancy.Add(this, placed);
             dataChanged = true;
             RecordDataChange();
             MarkDecorationsDirty();
@@ -242,11 +440,21 @@ namespace TerrainEditor
         /// Removes the object in a slot from this terrain and destroys it. With <paramref name="destroy"/> false,
         /// the object is only detached from the slot and returned (e.g. so the editor can destroy it with Undo).
         /// </summary>
-        public GameObject RemoveObject(int x, int z, VoxelSlot slot, bool destroy = true)
+        public GameObject RemoveObject(int x, int z, VoxelSlot slot, bool destroy = true) =>
+            Remove(Find(x, z, slot), destroy);
+
+        /// <summary>
+        /// Removes a particular placed object of this terrain (two tracks at different levels can share a tile and
+        /// slot). Returns what <see cref="RemoveObject(int,int,VoxelSlot,bool)"/> returns.
+        /// </summary>
+        public GameObject RemoveObject(GameObject instance, bool destroy = true) => Remove(Find(instance), destroy);
+
+        private GameObject Remove(PlacedObject p, bool destroy)
         {
-            PlacedObject p = Find(x, z, slot);
             if (p == null) return null;
             placedObjects.Remove(p);
+            if (world != null) world.Occupancy.Remove(p);
+            else ownOccupancy?.Remove(p);
             dataChanged = true;
             RecordDataChange();
             MarkDecorationsDirty();
@@ -262,7 +470,10 @@ namespace TerrainEditor
         {
             PlacedObject p = Find(x, z, slot);
             if (p == null) return false;
+            VoxelOccupancy occupancy = Occupancy;
+            occupancy.Remove(p);
             p.rotation = (((p.rotation + quarterTurns) % 4) + 4) % 4;
+            occupancy.Add(this, p); // the footprint turns with it (it may now overlap something: not checked here)
             dataChanged = true;
             UpdatePlacedObject(p);
             RecordDataChange();
@@ -277,13 +488,37 @@ namespace TerrainEditor
                 if (p.instance != null) DestroySafe(p.instance);
             placedObjects.Clear();
             dataChanged = true;
+            MarkOccupancyDirty();
             MarkDecorationsDirty();
         }
 
+        /// <summary>The object in a slot: what is on the face, or else a tunnel piece under it.</summary>
         private PlacedObject Find(int x, int z, VoxelSlot slot)
         {
+            PlacedObject buried = null;
             foreach (PlacedObject p in placedObjects)
-                if (p.x == x && p.z == z && p.slot == slot && p.instance != null) return p;
+            {
+                if (p.x != x || p.z != z || p.slot != slot || p.instance == null) continue;
+                if (!IsBuried(p)) return p;
+                buried = p;
+            }
+            return buried;
+        }
+
+        /// <summary>The object in a slot of the face itself: tunnel pieces under it don't count.</summary>
+        private PlacedObject FindOnFace(int x, int z, VoxelSlot slot)
+        {
+            PlacedObject p = Find(x, z, slot);
+            return p != null && !IsBuried(p) ? p : null;
+        }
+
+        private bool IsBuried(PlacedObject p) => p.hasLevel && TrackPlacement.IsTunnel(this, p);
+
+        private PlacedObject Find(GameObject instance)
+        {
+            if (instance == null) return null;
+            foreach (PlacedObject p in placedObjects)
+                if (p.instance == instance) return p;
             return null;
         }
 
@@ -301,15 +536,31 @@ namespace TerrainEditor
             for (int i = placedObjects.Count - 1; i >= 0; i--)
             {
                 PlacedObject p = placedObjects[i];
-                if (p != null && p.instance != null && InBounds(p.x, p.z)) continue;
+                if (p != null && p.instance != null && InBounds(p.x, p.z))
+                {
+                    UpgradeTrack(p);
+                    continue;
+                }
                 if (p != null && p.instance != null) DestroySafe(p.instance);
                 placedObjects.RemoveAt(i);
                 dataChanged = true;
+                MarkOccupancyDirty();
                 MarkDecorationsDirty();
             }
         }
 
-        /// <summary>Moves every placed object onto its slot's current pose (runs after each rebuild).</summary>
+        /// <summary>Track saved before pieces had levels keeps lying on the face it was on.</summary>
+        private void UpgradeTrack(PlacedObject p)
+        {
+            if (p.hasLevel || !IsTrack(p.prefab)) return;
+            p.level = GetHeight(p.x, p.z);
+            p.hasLevel = true;
+            dataChanged = true;
+        }
+
+        /// <summary>
+        /// Moves every placed object onto its slot's current pose (runs after each rebuild). Track keeps its level.
+        /// </summary>
         private void UpdatePlacedObjects()
         {
             if (placedObjects == null) return;
@@ -319,7 +570,9 @@ namespace TerrainEditor
         private void UpdatePlacedObject(PlacedObject p)
         {
             if (p == null || p.instance == null) return;
-            Pose pose = GetSlotPose(p.x, p.z, p.slot, p.rotation, p.prefab);
+            Pose pose = p.hasLevel
+                ? GetTrackPose(p.x, p.z, p.rotation, p.level)
+                : GetSlotPose(p.x, p.z, p.slot, p.rotation, p.prefab);
             Transform t = p.instance.transform;
             // Only touch the transform when it moved, so rebuilding doesn't dirty the scene for nothing.
             if ((t.position - pose.position).sqrMagnitude > 1e-8f || Quaternion.Angle(t.rotation, pose.rotation) > 0.01f)

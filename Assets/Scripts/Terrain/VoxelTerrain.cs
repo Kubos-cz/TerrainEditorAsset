@@ -250,17 +250,20 @@ namespace TerrainEditor
         private void OnEnable()
         {
             EnsureData();
+            MarkOccupancyDirty();
             Rebuild();
             RebuildDecorations();
         }
 
         private void OnDisable()
         {
+            MarkOccupancyDirty();
             ReleaseDecorations();
         }
 
         private void OnValidate()
         {
+            MarkOccupancyDirty(); // also runs after Undo/Redo and inspector edits of the placed objects
             // Mesh/collider assignment isn't allowed inside OnValidate, so defer to Update.
             EnsureData();
             dirty = true;
@@ -380,6 +383,38 @@ namespace TerrainEditor
         #region Editing operations
 
         /// <summary>
+        /// Asked before a brush edit changes a column: (block, x, z, the 4 new corner heights, the new water level).
+        /// A returned reason refuses the edit, which then changes nothing. The rail network sets it, so ground
+        /// edits can't break track.
+        /// </summary>
+        public static System.Func<VoxelTerrain, int, int, int[], int, string> GroundEditCheck;
+
+        /// <summary>Why the last <c>Try...</c>, flood or drain edit was refused, or null.</summary>
+        public static string LastEditRefusal { get; private set; }
+
+        private int[] CopyCorners(int x, int z) =>
+            new[] { GetCorner(x, z, 0), GetCorner(x, z, 1), GetCorner(x, z, 2), GetCorner(x, z, 3) };
+
+        /// <summary>Whether the hook lets a column get these corners and water; remembers the reason if not.</summary>
+        private bool EditAllowed(int x, int z, int[] newCorners, int newWater)
+        {
+            string reason = GroundEditCheck?.Invoke(this, x, z, newCorners, newWater);
+            if (reason != null) LastEditRefusal = reason;
+            return reason == null;
+        }
+
+        /// <summary>Gives a column new corners and water, if they differ and the hook allows it. No rebuild.</summary>
+        private bool Commit(int x, int z, int[] newCorners, int newWater)
+        {
+            bool changed = newWater != GetWater(x, z);
+            for (int c = 0; c < 4; c++) changed |= newCorners[c] != GetCorner(x, z, c);
+            if (!changed || !EditAllowed(x, z, newCorners, newWater)) return false;
+            for (int c = 0; c < 4; c++) SetCorner(x, z, c, newCorners[c]);
+            SetWater(x, z, newWater);
+            return true;
+        }
+
+        /// <summary>
         /// Left-click behaviour, shared by the Scene view and in-game brushes:
         /// - top face, whole face: a sloped top is filled up flat; a flat top gets one cube higher.
         /// - top face, edge: that edge (2 corners) goes up one step, making a slope.
@@ -389,34 +424,39 @@ namespace TerrainEditor
         /// </summary>
         public bool TryAddVoxel(VoxelHit hit)
         {
+            LastEditRefusal = null;
             int x = hit.column.x, z = hit.column.y;
-            bool changed;
 
             if (!hit.isTop && !hit.isGround)
             {
                 // The new cube goes into the neighbouring column, which may belong to the next block.
                 VoxelTerrain owner = Owner(x + hit.normal.x, z + hit.normal.z, out int lx, out int lz);
-                if (owner == null || !owner.RaiseColumnTo(lx, lz, hit.layer + 1)) return false;
-                owner.SetWater(lx, lz, 0); // a cube built in water replaces that column's water for good
+                if (owner == null) return false;
+                int[] raised = owner.CopyCorners(lx, lz);
+                // A cube built in water replaces that column's water for good.
+                if (!RaiseTo(raised, hit.layer + 1, owner.maxHeight) || !owner.Commit(lx, lz, raised, 0)) return false;
                 owner.RebuildAround(lx, lz);
                 return true;
             }
 
+            if (!InBounds(x, z)) return false;
+            int[] next = CopyCorners(x, z);
+            bool changed;
             if (hit.isGround)
-                changed = RaiseColumnTo(x, z, 1);
+                changed = RaiseTo(next, 1, maxHeight);
             else if (hit.IsEdge)
-                changed = RaiseEdge(x, z, hit.edge);
+                changed = RaiseEdge(next, hit.edge, maxHeight);
             else
             {
                 int max = GetHeight(x, z);
-                changed = RaiseColumnTo(x, z, IsFlat(x, z) ? max + 1 : max);
+                changed = RaiseTo(next, IsFlat(x, z) ? max + 1 : max, maxHeight);
             }
 
             // Ground built under water replaces the water: the column's water is removed permanently, so digging
             // the ground out again leaves an empty (dry) space instead of bringing the water back.
-            if (changed) SetWater(x, z, 0);
-            if (changed) RebuildAround(x, z);
-            return changed;
+            if (!changed || !Commit(x, z, next, 0)) return false;
+            RebuildAround(x, z);
+            return true;
         }
 
         /// <summary>
@@ -428,48 +468,51 @@ namespace TerrainEditor
         /// </summary>
         public bool TryRemoveVoxel(VoxelHit hit)
         {
+            LastEditRefusal = null;
             if (hit.isGround) return false;
             int x = hit.column.x, z = hit.column.y;
+            if (!InBounds(x, z)) return false;
+            int[] next = CopyCorners(x, z);
             bool changed;
 
             if (!hit.isTop)
-                changed = LowerColumnTo(x, z, hit.layer);
+                changed = LowerTo(next, hit.layer);
             else if (hit.IsEdge)
-                changed = LowerEdge(x, z, hit.edge);
+                changed = LowerEdge(next, hit.edge);
             else
             {
                 int min = GetMinHeight(x, z);
-                changed = LowerColumnTo(x, z, IsFlat(x, z) ? min - 1 : min);
+                changed = LowerTo(next, IsFlat(x, z) ? min - 1 : min);
             }
 
-            if (changed) RebuildAround(x, z);
-            return changed;
+            if (!changed || !Commit(x, z, next, GetWater(x, z))) return false;
+            RebuildAround(x, z);
+            return true;
         }
 
-        /// <summary>Raises every corner of the column to at least <paramref name="target"/>.</summary>
-        private bool RaiseColumnTo(int x, int z, int target)
+        /// <summary>Raises every corner to at least <paramref name="target"/>.</summary>
+        internal static bool RaiseTo(int[] c, int target, int maxHeight)
         {
-            if (!InBounds(x, z) || target > maxHeight) return false;
+            if (target > maxHeight) return false;
             bool changed = false;
-            for (int c = 0; c < 4; c++)
+            for (int i = 0; i < 4; i++)
             {
-                if (GetCorner(x, z, c) >= target) continue;
-                SetCorner(x, z, c, target);
+                if (c[i] >= target) continue;
+                c[i] = target;
                 changed = true;
             }
             return changed;
         }
 
-        /// <summary>Lowers every corner of the column to at most <paramref name="target"/>.</summary>
-        private bool LowerColumnTo(int x, int z, int target)
+        /// <summary>Lowers every corner to at most <paramref name="target"/>.</summary>
+        internal static bool LowerTo(int[] c, int target)
         {
-            if (!InBounds(x, z)) return false;
             target = Mathf.Max(0, target);
             bool changed = false;
-            for (int c = 0; c < 4; c++)
+            for (int i = 0; i < 4; i++)
             {
-                if (GetCorner(x, z, c) <= target) continue;
-                SetCorner(x, z, c, target);
+                if (c[i] <= target) continue;
+                c[i] = target;
                 changed = true;
             }
             return changed;
@@ -479,33 +522,52 @@ namespace TerrainEditor
         /// Raises an edge's two corners one step. The other corners are pulled up so no corner is
         /// more than one step below the edge, which keeps every slope exactly one voxel high.
         /// </summary>
-        private bool RaiseEdge(int x, int z, int edge)
+        internal static bool RaiseEdge(int[] c, int edge, int maxHeight)
         {
             int a = edge, b = (edge + 1) % 4;
-            int v = Mathf.Min(GetCorner(x, z, a), GetCorner(x, z, b)) + 1;
+            int v = Mathf.Min(c[a], c[b]) + 1;
             if (v > maxHeight) return false;
 
-            SetCorner(x, z, a, v);
-            SetCorner(x, z, b, v);
-            for (int c = 0; c < 4; c++)
-                if (c != a && c != b && GetCorner(x, z, c) < v - 1)
-                    SetCorner(x, z, c, v - 1);
+            c[a] = c[b] = v;
+            for (int i = 0; i < 4; i++)
+                if (i != a && i != b && c[i] < v - 1) c[i] = v - 1;
             return true;
         }
 
         /// <summary>Lowers an edge's two corners one step, pulling other corners down to stay within one step.</summary>
-        private bool LowerEdge(int x, int z, int edge)
+        internal static bool LowerEdge(int[] c, int edge)
         {
             int a = edge, b = (edge + 1) % 4;
-            int v = Mathf.Max(GetCorner(x, z, a), GetCorner(x, z, b)) - 1;
+            int v = Mathf.Max(c[a], c[b]) - 1;
             if (v < 0) return false;
 
-            SetCorner(x, z, a, v);
-            SetCorner(x, z, b, v);
-            for (int c = 0; c < 4; c++)
-                if (c != a && c != b && GetCorner(x, z, c) > v + 1)
-                    SetCorner(x, z, c, v + 1);
+            c[a] = c[b] = v;
+            for (int i = 0; i < 4; i++)
+                if (i != a && i != b && c[i] > v + 1) c[i] = v + 1;
             return true;
+        }
+
+        #endregion
+
+        #region Cuttings
+
+        /// <summary>
+        /// Digs a column down to a level: every corner above it is lowered to it and the column's water is removed
+        /// (the cutting of a track piece). Rebuilds if anything changed.
+        /// </summary>
+        public bool CutColumnTo(int x, int z, int level)
+        {
+            if (!InBounds(x, z)) return false;
+            int[] lowered = CopyCorners(x, z);
+            bool changed = LowerTo(lowered, level);
+            for (int c = 0; c < 4; c++) SetCorner(x, z, c, lowered[c]);
+            if (GetWater(x, z) > 0)
+            {
+                SetWater(x, z, 0);
+                changed = true;
+            }
+            if (changed) RebuildAround(x, z);
+            return changed;
         }
 
         #endregion
@@ -746,6 +808,9 @@ namespace TerrainEditor
 
         #region Mesh generation
 
+        /// <summary>A block was rebuilt: its ground or water may have changed.</summary>
+        public static event System.Action<VoxelTerrain> Rebuilt;
+
         /// <summary>Regenerates the mesh immediately. API edits also rebuild automatically on the next Update.</summary>
         public void Rebuild()
         {
@@ -783,6 +848,7 @@ namespace TerrainEditor
 
             UpdatePlacedObjects();
             MarkDecorationsDirty(); // objects follow terrain edits, so the merged mesh must too
+            Rebuilt?.Invoke(this);
         }
 
         /// <summary>

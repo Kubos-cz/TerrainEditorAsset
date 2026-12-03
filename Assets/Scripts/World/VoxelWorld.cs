@@ -112,6 +112,8 @@ namespace TerrainEditor
 #if UNITY_EDITOR
         [System.NonSerialized] private bool autoGenerateQueued;
 #endif
+        // Which placed objects cover which world column (footprint rules); rebuilt from the blocks when stale.
+        [System.NonSerialized] private VoxelOccupancy occupancy;
 
         private VoxelTerrain[] blocks
         {
@@ -148,10 +150,14 @@ namespace TerrainEditor
         public float WaterSurfaceOffset => waterSurfaceOffset;
         public float EdgeSlotInset => edgeSlotInset;
 
+        /// <summary>The occupancy map shared by all blocks (keys are world columns). Use it through the blocks.</summary>
+        internal VoxelOccupancy Occupancy => occupancy ?? (occupancy = new VoxelOccupancy());
+
         #region Unity callbacks
 
         private void OnEnable()
         {
+            Occupancy.MarkDirty();
             SyncSaveMode();
             LinkBlocks();
             if (!saveBlocks && LiveBlockCount() == 0) RequestAutoGenerate();
@@ -243,6 +249,7 @@ namespace TerrainEditor
         /// </summary>
         private void SyncSaveMode()
         {
+            Occupancy.MarkDirty(); // the block list may change
             if (saveBlocks)
             {
                 if (liveBlocks == null || liveBlocks.Length == 0) return;
@@ -307,6 +314,7 @@ namespace TerrainEditor
         public void Generate()
         {
             Clear();
+            Occupancy.MarkDirty();
 
             int worldX = blockCount.x * blockSize;
             int worldZ = blockCount.y * blockSize;
@@ -380,6 +388,7 @@ namespace TerrainEditor
 
             blocks = new VoxelTerrain[0];
             builtBlockCount = Vector2Int.zero;
+            Occupancy.MarkDirty();
         }
 
         /// <summary>
@@ -666,6 +675,31 @@ namespace TerrainEditor
             if (gameObject.scene.IsValid())
                 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(gameObject.scene);
 #endif
+        }
+
+        #endregion
+
+        #region Columns
+
+        /// <summary>
+        /// The block that owns a world column, and the column in that block's coordinates (lx, lz).
+        /// Null outside the world.
+        /// </summary>
+        public VoxelTerrain BlockAtColumn(Vector2Int column, out int lx, out int lz)
+        {
+            lx = lz = 0;
+            VoxelTerrain[] list = blocks;
+            Vector2Int n = builtBlockCount;
+            if (list == null || list.Length == 0 || n.x * n.y != list.Length || list[0] == null) return null;
+            int sx = list[0].SizeX, sz = list[0].SizeZ; // every block has the same size
+            int bx = Mathf.FloorToInt((float)column.x / sx), bz = Mathf.FloorToInt((float)column.y / sz);
+            if (bx < 0 || bz < 0 || bx >= n.x || bz >= n.y) return null;
+            VoxelTerrain b = list[bx + bz * n.x];
+            if (b == null) return null;
+            Vector2Int local = column - b.ColumnOrigin;
+            lx = local.x;
+            lz = local.y;
+            return b.InBounds(lx, lz) ? b : null;
         }
 
         #endregion

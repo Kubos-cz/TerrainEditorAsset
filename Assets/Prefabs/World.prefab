@@ -12,6 +12,15 @@ GameObject:
   - component: {fileID: 1661074480534572012}
   - component: {fileID: 7224262982033484048}
   - component: {fileID: 8466596537298400345}
+  - component: {fileID: 2817121330468391810}
+  - component: {fileID: 3056008602133841223}
+  - component: {fileID: 4333216764380566317}
+  - component: {fileID: 1498573171040211047}
+  - component: {fileID: 5202675905606639534}
+  - component: {fileID: 4396043255423307442}
+  - component: {fileID: 155883812827913912}
+  - component: {fileID: 3532884080141412006}
+  - component: {fileID: 790385833452263228}
   m_Layer: 0
   m_Name: World
   m_TagString: Untagged
@@ -222,6 +231,11 @@ MonoBehaviour:
   groundButtonId: brush_ground
   waterButtonId: brush_water
   ownerFaceAlpha: 0.4
+  brushSize: 1
+  selectionColor: {r: 1, g: 0.85, b: 0.1, a: 1}
+  upDownCursor: {fileID: 2800000, guid: 775eb8266b2e32c4a81b70d508083077, type: 3}
+  minusIcon: {fileID: 21300000, guid: 9352fbdedbe31e14fb9cdd9a44cb3b21, type: 3}
+  plusIcon: {fileID: 21300000, guid: 1ee4547ed926c334fb95533d6063bca3, type: 3}
 --- !u!114 &8466596537298400345
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -247,7 +261,6 @@ MonoBehaviour:
   placerActive: 0
   toggleKey: 30
   rotateKey: 32
-  brush: {fileID: 0}
   toolbar: {fileID: 0}
   toolbarButtonId: place
   addToolbarButton: 1
@@ -259,4 +272,241 @@ MonoBehaviour:
   previewAlpha: 0.45
   previewTint: 0.45
   slotMarkerSize: 0.09
+  blockedByUI: 1
+--- !u!114 &2817121330468391810
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a8ad1ac781c04e41a558497cdd2805e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.RailNetwork
+  drawInEditor: 0
+  accidents: 0
+  wreckPhysics: 1
+--- !u!114 &3056008602133841223
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8ce82720fa13034ca2349ddd98c4f58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.RailLines
+  lines: []
+--- !u!114 &4333216764380566317
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e7634fc7716b564c9f691ef7e102e86, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.VoxelObjectPlacer
+  world: {fileID: 0}
+  terrain: {fileID: 0}
+  targetCamera: {fileID: 0}
+  palette:
+  - {fileID: 134972332762441819, guid: d09045c4ffa051748be102154efdd421, type: 3}
+  category: 4
+  selected: 0
+  placerActive: 0
+  toggleKey: 35
+  rotateKey: 32
+  toolbar: {fileID: 0}
+  toolbarButtonId: stop
+  addToolbarButton: 1
+  toolbarIcon: {fileID: 21300000, guid: d5da9781e3d60d64eade03ce3e2449d2, type: 3}
+  toolbarTooltip: Stops (U)
+  validColor: {r: 0.3, g: 1, b: 0.4, a: 1}
+  invalidColor: {r: 1, g: 0.25, b: 0.2, a: 1}
+  slotColor: {r: 1, g: 1, b: 1, a: 0.6}
+  previewAlpha: 0.45
+  previewTint: 0.45
+  slotMarkerSize: 0.09
+  blockedByUI: 1
+--- !u!114 &1498573171040211047
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ffe418915cd4eb745bde2373280d389d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.TrainTool
+  world: {fileID: 0}
+  targetCamera: {fileID: 0}
+  enginePrefab: {fileID: 6104303095558660582, guid: a8fa96d5c28085f4084d2f1cfa3d7872, type: 3}
+  toolActive: 0
+  mode: 0
+  toggleKey: 39
+  rotateKey: 32
+  toolbar: {fileID: 0}
+  toolbarButtonId: train
+  toolbarTooltip: Engines (Y)
+  trainIcon: {fileID: 21300000, guid: 41d8e6f346bbf144091b828322a87140, type: 3}
+  validColor: {r: 0.3, g: 1, b: 0.4, a: 1}
+  invalidColor: {r: 1, g: 0.3, b: 0.25, a: 1}
+  previewAlpha: 0.5
+  previewTint: 0.55
+  blockedByUI: 1
+--- !u!114 &5202675905606639534
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 39c12ad4e3f8935479c6fada142d8308, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.RollingStockCatalog
+  wagons:
+  - {fileID: 727730735795633758, guid: dc04ea41897b12d4cbc2a57824f7d908, type: 3}
+  - {fileID: 8517874952307405369, guid: 2cbe0f8edc160154f863287c8ba1c974, type: 3}
+  - {fileID: 43964293757931151, guid: 645e0b8575ec1d84e88d694e65cea1d6, type: 3}
+  - {fileID: 8115012068746046595, guid: 5eafc374d30143447a2594c8ed6d4794, type: 3}
+  - {fileID: 7690493735358673469, guid: 7b3780e110608bf43bc89911f3ef399b, type: 3}
+  engines:
+  - {fileID: 6104303095558660582, guid: a8fa96d5c28085f4084d2f1cfa3d7872, type: 3}
+  - {fileID: 3167864168236898155, guid: 34dcf7827b6a7d04a8e59e4862d38df0, type: 3}
+  - {fileID: 8281531610704874814, guid: 2d2536c1b1f853241be5f98add9bd4f3, type: 3}
+  - {fileID: 5608184721716888795, guid: 998bb6fd6d52fb54d80b07aac325d811, type: 3}
+--- !u!114 &4396043255423307442
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3134d471bfefe2c40966ca56d3f0b8fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.RailScreens
+  world: {fileID: 0}
+  targetCamera: {fileID: 0}
+  trainsIcon: {fileID: 21300000, guid: 41d8e6f346bbf144091b828322a87140, type: 3}
+  linesIcon: {fileID: 21300000, guid: 72e5443ce51cfff41a1553cc752c9f85, type: 3}
+  mapIcon: {fileID: 21300000, guid: c1d29c718cd9ca447bb4e158b7875a3a, type: 3}
+  mapKey: 27
+--- !u!114 &155883812827913912
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 840b9fae1cd1d8049ac27e36304a423b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.TrackTool
+  world: {fileID: 0}
+  targetCamera: {fileID: 0}
+  pieces:
+  - {fileID: 6931080606560946032, guid: c8a07b58dd2bfbf4ab05382038acae14, type: 3}
+  - {fileID: 7483445097258698912, guid: ba3b3b95ee871704ea50773ee2856de8, type: 3}
+  - {fileID: 8203681438520787022, guid: a0563be106c9ac8448c05b90e57098bc, type: 3}
+  - {fileID: 247107868988285565, guid: 81c0db60454123741b6170c2e2d09c84, type: 3}
+  - {fileID: 851168806005745992, guid: df8b69e0ebd153341b6d37400127bf4e, type: 3}
+  - {fileID: 8074645197200815654, guid: b4da802905b6bdc4684af5a6ff1077a2, type: 3}
+  - {fileID: 9008403036296648981, guid: 6a35ebba1f74bf946a1e70186fb86664, type: 3}
+  - {fileID: 1996745261518696109, guid: a4c6cce2db59a764fb2a933b726fe776, type: 3}
+  - {fileID: 1744888766501029225, guid: 09e4ad7231e85b14887c8783e69dc360, type: 3}
+  - {fileID: 837586117692211769, guid: bba1c3e9a9f2b25469456cd96bb9b10c, type: 3}
+  leftPieces:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 4110463936192036959, guid: ba3a90338e8646743b4c0b2020460a31, type: 3}
+  - {fileID: 7839493573148894834, guid: be3809e3cc555b34cbc23a0e4f79e462, type: 3}
+  - {fileID: 0}
+  - {fileID: 7749350560259691273, guid: 8e73461fae1f89a4987cf9a8e164e4b7, type: 3}
+  - {fileID: 0}
+  selected: 0
+  autoCut: 1
+  toolActive: 0
+  toggleKey: 34
+  rotateKey: 32
+  lowerKey: 40
+  raiseKey: 38
+  snapKey: 21
+  electricKey: 36
+  handKey: 20
+  toolbar: {fileID: 0}
+  toolbarButtonId: rail
+  toolbarTooltip: Railroad (T)
+  toolbarIcon: {fileID: 21300000, guid: bda5ba0ad87eb684486ba5f90dbfc457, type: 3}
+  snapIcon: {fileID: 21300000, guid: f4c1250228e26434ba13e8efe8177ec4, type: 3}
+  electricIcon: {fileID: 21300000, guid: 000924b318ef161469fb79c05fa77ad3, type: 3}
+  overlayShader: {fileID: 4800000, guid: 2513adcafa3da314cb491ed6101aa410, type: 3}
+  validColor: {r: 0.3, g: 1, b: 0.4, a: 1}
+  invalidColor: {r: 1, g: 0.25, b: 0.2, a: 1}
+  previewAlpha: 0.45
+  previewTint: 0.45
+  blockedByUI: 1
+--- !u!114 &3532884080141412006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 78bb8e0e1f26a2745b3599db07a3f2df, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.TrackStructures
+  steel: {fileID: 2100000, guid: b613766f25776a041ba011672f2b544c, type: 2}
+  masonry: {fileID: 2100000, guid: 552551544cade7443bf79dec4d4566c0, type: 2}
+  earth: {fileID: 2100000, guid: 8698bfa222b284b4fa3bd0e04dd778d3, type: 2}
+  wire: {fileID: 2100000, guid: 938d976aa8812fa4fb7b87c47b463927, type: 2}
+  mast: {fileID: 2100000, guid: 247b2a2531bc4b94facbaad8ae2d6cd2, type: 2}
+  portalPrefab: {fileID: 5323122781297204662, guid: 299c8206d22a39d4d961ac9c6e14b19b, type: 3}
+--- !u!114 &790385833452263228
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1030720050960582307}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d70438f96bfccf47bb7433b0ca1503a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SignalTool
+  world: {fileID: 0}
+  targetCamera: {fileID: 0}
+  signalPrefab: {fileID: 7972435658675610708, guid: 0d4f78b92c73c9e40a77144c3127c813, type: 3}
+  oneWayPrefab: {fileID: 7240448059949131066, guid: 19f071b874bfc074eac934d8b1e1c20d, type: 3}
+  toolActive: 0
+  toggleKey: 23
+  rotateKey: 32
+  toolbar: {fileID: 0}
+  toolbarButtonId: signal
+  toolbarTooltip: Signals (I)
+  signalIcon: {fileID: 21300000, guid: fe558408a93872c4e8e17bbbfacd72b5, type: 3}
+  oneWayIcon: {fileID: 21300000, guid: 4c4d0cc287be5b848a0f8a861b0209d3, type: 3}
+  overlayShader: {fileID: 4800000, guid: 2513adcafa3da314cb491ed6101aa410, type: 3}
+  validColor: {r: 0.3, g: 1, b: 0.4, a: 1}
+  invalidColor: {r: 1, g: 0.3, b: 0.25, a: 1}
+  previewAlpha: 0.5
+  previewTint: 0.55
   blockedByUI: 1
