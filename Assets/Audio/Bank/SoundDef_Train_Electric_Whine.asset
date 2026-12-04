@@ -13,7 +13,8 @@ MonoBehaviour:
   m_Name: SoundDef_Train_Electric_Whine
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Electric.Whine
-  clips: []
+  clips:
+  - {fileID: 8300000, guid: 15a1806fb605f9f4290635f854b87b01, type: 3}
   volume: 0.7
   volumeJitter: 0
   pitch: 1

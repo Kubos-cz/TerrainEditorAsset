@@ -54,7 +54,8 @@ namespace TerrainEditor
                               Start = "Train.Diesel.Start", Stop = "Train.Diesel.Stop", Horn = "Train.Horn.Diesel", Bell = "Train.Bell",
                               PitchLow = 0.95f, PitchHigh = 1.12f, StartFade = 3.5f },
             new ProfileSpec { Name = "Electric", Model = EngineSoundModel.Electric, Idle = "Train.Electric.Fan", Mid = "Train.Electric.Whine", Heavy = "Train.Electric.Motor",
-                              Start = "Train.Electric.Start", Stop = "Train.Electric.Stop", Horn = "Train.Horn.Electric" },
+                              Start = "Train.Electric.Start", Stop = "Train.Electric.Stop", Horn = "Train.Horn.Electric",
+                              StartFade = 2.5f },
             new ProfileSpec { Name = "Wagon", Model = EngineSoundModel.None },
             new ProfileSpec { Name = "Coach", Model = EngineSoundModel.None, StopSound = "Train.Doors" },
         };

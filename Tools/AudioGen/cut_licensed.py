@@ -32,6 +32,7 @@ BELL = "caboose_canine-diesel-locomotive-e-bell-loop-495064.mp3"
 RUNNING = "freesound_gamestudio-train-running-sound-384968.mp3"
 STOPPING = "spinopel-train-stopping-381855.mp3"
 AIR = "freesound_community-air-or-steam-pressure-release-29600.mp3"
+ELECTRIC = "freesound_community-electric-train-27377.mp3"
 
 CUTS = [
     # Idle: the long steady stretch while the loco stands (4-181 s).
@@ -59,6 +60,13 @@ CUTS = [
     # shorter version for variety.
     (AIR, 0.0, 4.4, "Sfx_AirRelease_01", "Train", "oneshot", 0.0),
     (AIR, 0.0, 2.6, "Sfx_AirRelease_02", "Train", "oneshot", -1.0),
+    # Electric loco (an electric train pulling away): the inverter sweeps up to a steady 2.4 kHz tone (0-3.8 s),
+    # then the traction whine rises with speed while the train moves off and fades.
+    (ELECTRIC, 0.0, 3.7, "Sfx_Electric_Start_01", "Train", "oneshot", 0.0),
+    (ELECTRIC, 0.0, 3.7, "Sfx_Electric_Stop_01", "Train", "oneshot", 0.0),    # played backwards: sweeps down
+    (ELECTRIC, 1.6, 3.7, "Loop_Electric_Fan", "Train", "loop", -3.0),         # the steady inverter tone
+    (ELECTRIC, 9.0, 12.0, "Loop_Electric_Whine", "Train", "loop", 0.0),       # slowly rising whine
+    (ELECTRIC, 4.2, 7.0, "Loop_Electric_Motor", "Train", "loop", 0.0),        # hardest pull
 ]
 
 # Speed ramps: name -> (rate at start, rate at end, curve power, fade-in s, fade-out s).
@@ -67,8 +75,20 @@ RAMPS = {
     "Sfx_Diesel_Stop_01": (1.0, 0.3, 1.6, 0.02, 1.2),
 }
 
+# Special treatment before levelling:
+#   reverse  - played backwards;
+#   pingpong - forwards then backwards, so a sound whose pitch drifts loops without a jump;
+#   flatten  - loudness evened out over 0.25 s windows, for a loop cut from a swell.
+TREAT = {
+    "Sfx_Electric_Stop_01": "reverse",
+    "Loop_Electric_Fan": "flatten",
+    "Loop_Electric_Whine": "pingpong",
+    "Loop_Electric_Motor": "pingpong",
+}
+FADE_IN = {"Sfx_Electric_Start_01": 0.3}
+
 # One-shot fade-out (s) where a cut ends mid-sound; default 0.12.
-FADE_OUT = {"Sfx_AirRelease_02": 1.0}
+FADE_OUT = {"Sfx_AirRelease_02": 1.0, "Sfx_Electric_Start_01": 0.4, "Sfx_Electric_Stop_01": 0.6}
 
 # Optional high-pass (Hz) before levelling.
 HIGHPASS = {"Loop_BrakeSqueal": 700.0}
@@ -88,6 +108,13 @@ def ramp_speed(x, r0, r1, power):
         i += 1
     idx = np.array(out)
     return np.interp(idx, np.arange(n), x)
+
+
+def flatten(x, win_s=0.25):
+    """Divides by a smoothed RMS envelope so the level stays even."""
+    n = max(1, int(win_s * dsp.SR))
+    env = np.sqrt(np.convolve(x * x, np.ones(n) / n, mode="same")) + 1e-6
+    return x / env * np.sqrt(np.mean(x * x))
 
 
 def decode(path):
@@ -114,16 +141,25 @@ def main(scratch=None):
         x = cache[src]
         x = x[int(a * dsp.SR): None if b is None else int(b * dsp.SR)].astype(np.float64)
         x = x - np.mean(x)
+        treat = TREAT.get(name)
+        if treat == "reverse":
+            x = x[::-1].copy()
+        elif treat == "pingpong":
+            x = np.concatenate([x, x[-2:0:-1]])
+        elif treat == "flatten":
+            x = flatten(x)
         if name in HIGHPASS:
             x = dsp.highpass(x, HIGHPASS[name])
         x = dsp.normalize_rms(x, dsp.LEVELS[kind] + gain)
-        if name.startswith("Loop_"):
+        if name.startswith("Loop_") and treat == "pingpong":
+            pass    # already continuous at the seam
+        elif name.startswith("Loop_"):
             x = dsp.loop_crossfade(x, LOOP_XFADE.get(name, 0.3))
         elif name in RAMPS:
             r0, r1, pw, fi, fo = RAMPS[name]
             x = dsp.fade(ramp_speed(x, r0, r1, pw), fi, fo)
         else:
-            x = dsp.fade(x, 0.015, FADE_OUT.get(name, 0.12))
+            x = dsp.fade(x, FADE_IN.get(name, 0.015), FADE_OUT.get(name, 0.12))
         x = dsp.peak_limit(x)
         out_dir = os.path.join(OUT, group)
         os.makedirs(out_dir, exist_ok=True)
