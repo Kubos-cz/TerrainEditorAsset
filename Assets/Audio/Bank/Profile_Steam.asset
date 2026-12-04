@@ -34,4 +34,4 @@ MonoBehaviour:
   pitchHigh: 1.25
   startFade: 1.5
   chuff: Train.Steam.Chuff
-  chuffsAtFullSpeed: 8.7
+  chuffsAtFullSpeed: 12.2

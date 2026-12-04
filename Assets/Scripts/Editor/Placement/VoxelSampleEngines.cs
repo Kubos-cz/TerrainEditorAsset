@@ -65,7 +65,7 @@ namespace TerrainEditor
                 Fallback = new Color(0.7f, 0.73f, 0.76f) },
             new EngineSpec { Name = "Engine_Steam_Mogul", Palette = "VoxelPalette_EngineSteamMogul", DisplayName = "Mogul Steam",
                 Build = BuildMogul, Mass = 90f, Power = 1000f, Traction = TractionKind.Steam,
-                Texels = MogulTexels, BogieSpacing = MogulBogieSpacing, Fallback = new Color(0.11f, 0.33f, 0.22f) },
+                Fallback = new Color(0.11f, 0.33f, 0.22f) },
         };
         internal const float Texel = 1f / VoxelSamplePlaceables.TexelsPerVoxel;
         private const int PaletteWidth = 16;
@@ -126,6 +126,7 @@ namespace TerrainEditor
             stock.voxelGrid = gridAsset;
             stock.length = spec.Texels * Texel;
             stock.bogieSpacing = spec.BogieSpacing;
+            SetUpRods(root);
 
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, $"{Folder}/{spec.Name}.prefab");
             Debug.Log($"Voxel Terrain: {spec.Name}: {grid.Voxels.Count} voxels, " +
@@ -170,7 +171,7 @@ namespace TerrainEditor
 
             List<Color32> palette = grid.Palette();
             Texture2D texture = SavePalette(palette, $"{VoxelSamplePlaceables.TextureFolder}/{paletteName}.png");
-            Mesh mesh = SaveMesh(grid, palette, $"{folder}/Meshes/{name}.asset");
+            Mesh mesh = SaveMesh(grid.Voxels, palette, $"{folder}/Meshes/{name}.asset");
             gridAsset = SaveGrid(grid, palette, $"{folder}/Meshes/{name}_Grid.asset");
             Material material = VoxelSamplePlaceables.MakeMaterial(folder, name, paletteName, fallback);
             if (texture != null) material.SetTexture("_BaseMap", texture);
@@ -180,6 +181,21 @@ namespace TerrainEditor
             body.transform.SetParent(root.transform, false);
             body.GetComponent<MeshFilter>().sharedMesh = mesh;
             body.GetComponent<MeshRenderer>().sharedMaterial = material;
+
+            // Moving parts: a mesh each, under a pivot child of the body (not in the crash grid).
+            foreach (KeyValuePair<string, Dictionary<Vector3Int, Color32>> part in grid.Parts)
+            {
+                Mesh partMesh = SaveMesh(part.Value, palette, $"{folder}/Meshes/{name}_{part.Key}.asset");
+                Vector3 pivot = grid.Pivots.TryGetValue(part.Key, out Vector3 p) ? p * Texel : Vector3.zero;
+                var holder = new GameObject(part.Key);
+                holder.transform.SetParent(body.transform, false);
+                holder.transform.localPosition = pivot;
+                var shape = new GameObject("Mesh", typeof(MeshFilter), typeof(MeshRenderer));
+                shape.transform.SetParent(holder.transform, false);
+                shape.transform.localPosition = -pivot;
+                shape.GetComponent<MeshFilter>().sharedMesh = partMesh;
+                shape.GetComponent<MeshRenderer>().sharedMaterial = material;
+            }
             return root;
         }
 
@@ -226,12 +242,12 @@ namespace TerrainEditor
         /// asset (updated in place, so the prefab keeps its reference). UVs are a small square inside the colour's
         /// palette pixel.
         /// </summary>
-        private static Mesh SaveMesh(VoxelModel grid, List<Color32> palette, string path)
+        private static Mesh SaveMesh(Dictionary<Vector3Int, Color32> voxels, List<Color32> palette, string path)
         {
             var index = new Dictionary<Color32, int>();
             for (int i = 0; i < palette.Count; i++) index[palette[i]] = i;
             var cells = new Dictionary<Vector3Int, int>();
-            foreach (KeyValuePair<Vector3Int, Color32> voxel in grid.Voxels) cells[voxel.Key] = index[voxel.Value];
+            foreach (KeyValuePair<Vector3Int, Color32> voxel in voxels) cells[voxel.Key] = index[voxel.Value];
 
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             bool isNew = mesh == null;
@@ -241,6 +257,20 @@ namespace TerrainEditor
             if (isNew) AssetDatabase.CreateAsset(mesh, path);
             else EditorUtility.SetDirty(mesh);
             return mesh;
+        }
+
+        /// <summary>A steam engine's moving rods: gives the prefab a <see cref="SteamRods"/> wired to its rod parts.</summary>
+        private static void SetUpRods(GameObject root)
+        {
+            Transform body = root.transform.Find("Body");
+            Transform rodL = body != null ? body.Find("RodL") : null;
+            if (rodL == null) return;
+            var rods = root.AddComponent<SteamRods>();
+            rods.couplingRods = new[] { rodL, body.Find("RodR") };
+            rods.mainRods = new[] { body.Find("MainL"), body.Find("MainR") };
+            rods.wheelRadiusTexels = MogulWheelRadius;
+            rods.crankTexels = MogulCrank;
+            rods.mainRodTexels = MogulMainRod;
         }
 
         #endregion
@@ -437,6 +467,16 @@ namespace TerrainEditor
         internal sealed class VoxelModel
         {
             public readonly Dictionary<Vector3Int, Color32> Voxels = new Dictionary<Vector3Int, Color32>();
+            /// <summary>Moving parts (a steam engine's rods): drawn as meshes of their own, not in the crash grid.</summary>
+            public readonly Dictionary<string, Dictionary<Vector3Int, Color32>> Parts = new Dictionary<string, Dictionary<Vector3Int, Color32>>();
+            /// <summary>Where a part turns, in texel coordinates (none: the origin).</summary>
+            public readonly Dictionary<string, Vector3> Pivots = new Dictionary<string, Vector3>();
+
+            public void SetPart(string part, int x, int y, int z, Color32 c)
+            {
+                if (!Parts.TryGetValue(part, out Dictionary<Vector3Int, Color32> cells)) Parts[part] = cells = new Dictionary<Vector3Int, Color32>();
+                cells[new Vector3Int(x, y, z)] = c;
+            }
 
             public bool Has(Vector3Int p) => Voxels.ContainsKey(p);
             public void Set(int x, int y, int z, Color32 c) => Voxels[new Vector3Int(x, y, z)] = c;
@@ -454,6 +494,7 @@ namespace TerrainEditor
             public List<Color32> Palette()
             {
                 var set = new HashSet<Color32>(Voxels.Values);
+                foreach (Dictionary<Vector3Int, Color32> part in Parts.Values) set.UnionWith(part.Values);
                 var list = new List<Color32>(set);
                 list.Sort((a, b) =>
                 {

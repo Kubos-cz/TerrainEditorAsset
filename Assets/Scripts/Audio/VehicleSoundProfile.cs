@@ -31,7 +31,7 @@ namespace TerrainEditor
         [Tooltip("Steam: the exhaust beat, played once per chuff.")]
         public string chuff;
         [Tooltip("Steam: chuffs per second at the train's top speed (4 per driver turn).")]
-        public float chuffsAtFullSpeed = 8.7f;
+        public float chuffsAtFullSpeed = 12.2f;
     }
 
     /// <summary>Finds the sound profile of a vehicle (docs/SoundSystemImplementation.md section 6, task 2).</summary>

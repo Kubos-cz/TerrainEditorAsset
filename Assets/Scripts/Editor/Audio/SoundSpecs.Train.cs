@@ -66,7 +66,7 @@ namespace TerrainEditor
                               StartFade = 2.5f },
             new ProfileSpec { Name = "Steam", Model = EngineSoundModel.Steam, Idle = "Train.Steam.Idle", Mid = "Train.Steam.Running",
                               Start = "Train.Steam.Start", Stop = "Train.Steam.Stop", Chuff = "Train.Steam.Chuff",
-                              ChuffsAtFullSpeed = 8.7f, StartFade = 1.5f },
+                              ChuffsAtFullSpeed = 12.2f, StartFade = 1.5f },
             new ProfileSpec { Name = "Wagon", Model = EngineSoundModel.None },
             new ProfileSpec { Name = "Coach", Model = EngineSoundModel.None, StopSound = "Train.Doors" },
         };

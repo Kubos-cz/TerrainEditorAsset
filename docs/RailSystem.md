@@ -184,7 +184,7 @@ Drawn in Play mode, or always with **Draw In Editor** ticked: segment centreline
 | `Engine_Diesel_RS1` | RS-1 style four-axle road switcher, green and cream | 110 t, 750 kW |
 | `Engine_Diesel_E9` | E9 style streamliner with a bulldog nose, stainless, navy and red | 142 t, 1790 kW |
 | `Engine_Electric_E60` | E60 style double-ended electric, rear pantograph raised to the wire | 176 t, 4400 kW, electric |
-| `Engine_Steam_Mogul` | 2-6-0 Mogul style steam engine with its tender built in, deep green and black with brass bands, domes and bell; 48 texels (3 tiles) coupler to coupler, bogie points 2 tiles apart (2026-12-05) | 90 t, 1000 kW, steam |
+| `Engine_Steam_Mogul` | 2-6-0 Mogul style steam engine with its tender built in, deep green and black with brass bands, domes and bell; the standard 36 texels coupler to coupler (2026-12-05, cut down from 48 the same day so it fits between the wagons); its coupling and main rods move with the wheels (`SteamRods`) | 90 t, 1000 kW, steam |
 | `Wagon_Hopper` | ribbed open hopper, three bays, heaped coal | 28 t, Coal 100 t |
 | `Wagon_Coach`, `Wagon_DomeCoach` | 1950s style fluted streamliner cars matching the E9 | 55 / 62 t, Passengers 6 / 7 t |
 | `Wagon_Tank` | modern white tank car with a manway, walkway and ladders | 33 t, Liquid 100 t |
@@ -195,6 +195,7 @@ Drawn in Play mode, or always with **Draw In Editor** ticked: segment centreline
 ![RTS distance](screenshots/trains_rts.png)
 ![The Mogul next to the BNSF diesel](screenshots/steam_mogul_side.png)
 ![The Mogul on the tightest curve](screenshots/steam_mogul_curve.png)
+![The Mogul's rods in four frames of a run](screenshots/steam_mogul_rods.png)
 ![Train window with every wagon](screenshots/trains_window.png)
 
 ### 6.2 Vehicles and cars
