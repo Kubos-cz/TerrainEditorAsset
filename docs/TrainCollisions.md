@@ -631,3 +631,17 @@ Measured with 22 trains (11 parallel lines, a train each way): with Accidents on
 ### Next: crash timeline
 
 After the hand test (2026-12-02) the crash is to be reworked so it travels through the train over time: [CrashTimeline.md](CrashTimeline.md).
+
+### Wreck collision shapes (2026-12-03, branch crash-improvements)
+
+Two problems from hand testing: thrown vehicles left hanging in the air, and vehicles passing through each other.
+
+- **Mid-air:** every vehicle had one box collider round all its meshes (90 % of the bounds). Wherever the model is lower than its bounds (a hopper's ends, a flatbed under a taller part, an engine's cab and horn) the box was an invisible shelf, and a car could come to rest on it with nothing drawn underneath. `WreckSimulator.AddShape` now cuts the voxel model (as crumpled so far) into 4-texel slices along its length and gives each slice a box as wide and high as the model is there. Thin parts on top of a slice (a row less than a quarter as full as its fullest) don't raise it, and the two end slices stop 1.5 texels short of the coupler face. Vehicles without a voxel model keep the single box.
+- **Passing through:** the coupler joints had Unity's default `enableCollision = false`, so two coupled cars that jackknifed (yaw limit 30-60 degrees) went through each other. Coupled cars now collide; the shortened end slices leave room for some swing before the ends meet.
+- Crash Lab has a **Freight head-on** (BNSF, flatbed, hopper, flatbed, tank) that shows both.
+- Self-tests `Wrecks: nothing is left in the air` (every thrown vehicle rests on the ground or touches another vehicle's voxels, 8 crashes) and `Wrecks: no vehicle inside another` (at most 8 % of a vehicle's cells inside another). The first fails on the baseline (an engine 4.7 texels up, touching nothing). Lab freight head-on, seeds 55-57: before, a hopper hung level 0.3 tiles up in each; after, none. Screenshots `docs/screenshots/wreck_rest_before.png` and `wreck_rest_after.png` (seed 57).
+- Not reproduced in the lab: a derailed car pushed through by a car still on the rails (the crash timeline carries those kinematically and doesn't know about the wreck lying across the track). If it still shows, that is the next thing to look at.
+
+### Next: crash v2
+
+The game scene has Generate Colliders off, so in the game every derailed vehicle is posed, never simulated; the lab and the self-tests switch colliders on. What Kubos still saw on 2026-12-03 (cars through each other, cars in mid-air, a sequential feel) is planned in [CrashV2.md](CrashV2.md) (phases V1-V4).

@@ -269,6 +269,7 @@ namespace TerrainEditor
                 so.FindProperty("generateLakes").boolValue = false;
                 so.FindProperty("seaLevel").intValue = 0;
                 so.FindProperty("vegetation.enabled").boolValue = false;
+                so.FindProperty("generateColliders").boolValue = WorldColliders;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 world.Generate();
 
@@ -281,6 +282,18 @@ namespace TerrainEditor
                 Object.DestroyImmediate(root);
                 TrainController.All.RemoveAll(x => x == null); // the test's trains, listed by Enlist
             }
+        }
+
+        /// <summary>Whether the test world makes terrain colliders (the game's scene doesn't; docs/CrashV2.md 5).</summary>
+        private static bool WorldColliders = true;
+
+        /// <summary>Runs a check in a world without terrain colliders, as in the game.</summary>
+        private static string WithoutColliders(Func<string> test)
+        {
+            bool was = WorldColliders;
+            WorldColliders = false;
+            try { return test(); }
+            finally { WorldColliders = was; }
         }
 
         private static string TestOval(TestWorld t)

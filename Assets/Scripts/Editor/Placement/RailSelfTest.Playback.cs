@@ -15,7 +15,7 @@ namespace TerrainEditor
             Check("Playback: hand-over on time (physics)", () => WithPhysics(t => TestHandOverOnTime(t, false)));
             Check("Playback: hand-over on time (tunnel pose)", () => WithPhysics(t => TestHandOverOnTime(t, true)));
             Check("Playback: delete during the crash", () => WithPhysics(TestDeleteDuringCrash));
-            Check("Physics: neighbours push a thrown car", TestNeighboursPush);
+            Check("Physics: a car on the rails doesn't bulldoze a thrown one", TestNeighboursPush);
             Check("Physics: not all the same", TestNotAllTheSame);
             Check("Physics: some stay upright, some roll", TestSomeUpright);
             Check("Physics: nothing flies off", TestNothingFlies);
@@ -185,39 +185,53 @@ namespace TerrainEditor
         }
 
         /// <summary>Where along the line (z) the first derailed vehicle ended that has a vehicle behind it still on the rails.</summary>
-        private static string Pushed(int seed, bool staticNeighbours, out float along)
+        /// <summary>Where each thrown vehicle with one still on the rails behind it ended along the line, by train and place.</summary>
+        private static string Pushed(int seed, bool staticNeighbours, Dictionary<(int, int), float> along)
         {
-            float found = float.NaN;
             WreckSimulator.StaticNeighbours = staticNeighbours;
             string problem = WithPhysics(t =>
             {
                 string p = Played(t, seed, out TrainController a, out TrainController b);
                 if (p != null) return p;
-                foreach (TrainController train in new[] { a, b })
-                    for (int i = 0; i + 1 < train.Vehicles.Count && float.IsNaN(found); i++)
-                        if (train.Vehicles[i].OffTrack && !train.Vehicles[i + 1].OffTrack)
-                            found = train.Vehicles[i].transform.position.z;
+                TrainController[] trains = { a, b };
+                for (int k = 0; k < 2; k++)
+                    for (int i = 0; i + 1 < trains[k].Vehicles.Count; i++)
+                        if (trains[k].Vehicles[i].OffTrack && !trains[k].Vehicles[i + 1].OffTrack)
+                            along[(k, i)] = trains[k].Vehicles[i].transform.position.z;
                 return null;
             });
             WreckSimulator.StaticNeighbours = false;
-            along = found;
             return problem;
         }
 
         private static string TestNeighboursPush()
         {
-            // The same crash twice: the neighbours carried along, and held still. A car thrown with one behind it that
-            // stays on the rails is shoved on by it, and ends further along the line.
+            // The same crash twice: the neighbours carried along, and held still. Until docs/CrashV2.md V3 a car thrown with
+            // one behind it that stayed on the rails was shoved on by it (kinematic, it pushed with no limit) and had to end
+            // 0.3 tile further; on a guide, the car behind pushes it only as hard as the run's plough push (GuidePush), so it
+            // ends where it would have anyway, give or take. The same vehicle is compared (the two crashes can throw
+            // different ones: the contact derailments of V3 depend on what is moving).
+            int compared = 0;
+            float most = 0f;
             for (int seed = 1; seed <= 6; seed++)
             {
-                string problem = Pushed(seed, false, out float moving);
+                var moving = new Dictionary<(int, int), float>();
+                var held = new Dictionary<(int, int), float>();
+                string problem = Pushed(seed, false, moving);
                 if (problem != null) return problem;
-                problem = Pushed(seed, true, out float held);
+                problem = Pushed(seed, true, held);
                 if (problem != null) return problem;
-                if (float.IsNaN(moving) || float.IsNaN(held)) continue; // nothing thrown with a vehicle left on the rails behind it
-                if (Mathf.Abs(moving - held) >= 0.3f) return null;
+                foreach (var pair in moving)
+                {
+                    if (!held.TryGetValue(pair.Key, out float still)) continue;
+                    compared++;
+                    float d = Mathf.Abs(pair.Value - still);
+                    most = Mathf.Max(most, d);
+                    if (d >= 0.3f) return $"seed {seed}: the thrown car ended {d:0.00} tile further when its neighbour was carried along";
+                }
             }
-            return "no thrown car ended 0.3 tile further when its neighbour was carried along (6 seeds)";
+            Debug.Log($"[RailSelfTest] neighbours on guides: a thrown car ends at most {most:0.00} tile further for being pushed ({compared} vehicles)");
+            return compared > 0 ? null : "nothing thrown with a vehicle on the rails behind it";
         }
 
         /// <summary>The thrown vehicles of a played crash: their yaw to the track (degrees), their distance from it and their tilt.</summary>

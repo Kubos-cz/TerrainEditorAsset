@@ -84,6 +84,9 @@ namespace TerrainEditor
         /// <summary>Raised after the model is drawn: the pieces that came off since the last time can fly.</summary>
         public System.Action<VehicleDamage> Drawn;
 
+        /// <summary>Counts the times the model was drawn anew: a collision shape made from it is stale once this moves on.</summary>
+        public int Version { get; private set; }
+
         /// <summary>The cells left, by texel and palette index.</summary>
         public IReadOnlyDictionary<Vector3Int, int> Cells => cells;
         public int CellCount => cells.Count;
@@ -99,6 +102,8 @@ namespace TerrainEditor
         public Vector3 Along { get => along; set => along = value; }
         /// <summary>The depth an end (+1 the A end, -1 the B end) is drawn to now, and is to reach.</summary>
         public float ShownDepth(int end) => (end > 0 ? endA : endB).ShownD;
+        /// <summary>The texels an end is drawn shortened by now.</summary>
+        public float ShownShortening(int end) => (end > 0 ? endA : endB).ShownS;
         public float TargetDepth(int end) => (end > 0 ? endA : endB).TargetD;
         /// <summary>The z of the face of the model at an end (the furthest cell).</summary>
         public int FaceZ(int end)
@@ -174,12 +179,55 @@ namespace TerrainEditor
         public void SetTarget(int end, float depth, float shorten, float speed, float within)
         {
             End e = end > 0 ? endA : endB;
+            float grew = Mathf.Max(0f, depth - Mathf.Max(e.TargetD, e.ShownD));
             e.TargetD = Mathf.Max(e.TargetD, depth);
             e.TargetS = Mathf.Max(e.TargetS, Mathf.Min(shorten, e.TargetD));
             e.Speed = speed;
+            // Eased out (docs/CrashV2.md 4.4): 40 % of what it grew by at once, the rest at the rate.
+            if (grew > 0f && ShorteningFromRun && EasedDepth)
+            {
+                float before = e.ShownD;
+                e.ShownD = Mathf.Min(e.TargetD, e.ShownD + 0.4f * grew);
+                if (Mathf.FloorToInt(e.ShownD) != Mathf.FloorToInt(before)) { Crumple(e); RequestRedraw(false); }
+            }
             float rate = Mathf.Clamp(CrashConstants.RateScale * speed, CrashConstants.RateMin, CrashConstants.RateMax) * e.RateFactor;
             float needed = (e.TargetD - e.ShownD) / Mathf.Max(0.05f, within);
             e.Rate = Mathf.Max(rate, needed);
+        }
+
+        /// <summary>
+        /// Whether the shortening of an end follows the run's samples (<see cref="SetShortening"/>, docs/CrashV2.md 4.4)
+        /// rather than its own rate, and the depth is eased out. A switch for comparing in the lab.
+        /// </summary>
+        public static bool ShorteningFromRun { get; set; } = true;
+
+        /// <summary>Whether 40 % of a new depth is drawn at once (docs/CrashV2.md 4.4). A switch for the lab.</summary>
+        public static bool EasedDepth { get; set; } = true;
+
+        /// <summary>The playback's clock (s), for when a step was due and when it was drawn.</summary>
+        public static float Now { get; set; }
+
+        /// <summary>The latest a shortening step of this vehicle was drawn after it was due, in 60 Hz frames.</summary>
+        public float LateFrames { get; private set; }
+        private float due = -1f;
+
+        /// <summary>
+        /// The run has an end shortened by <paramref name="shorten"/> texels now: drawn so (and at least as deep), so that the
+        /// ends fold exactly as the cars close up.
+        /// </summary>
+        public void SetShortening(int end, float shorten)
+        {
+            End e = end > 0 ? endA : endB;
+            shorten = Mathf.Min(shorten, CrashConstants.CrumpleMax + 4f);
+            if (Mathf.FloorToInt(shorten) <= Mathf.FloorToInt(e.ShownS)) return;
+            e.TargetS = Mathf.Max(e.TargetS, shorten);
+            e.TargetD = Mathf.Max(e.TargetD, shorten);
+            e.ShownS = shorten;
+            e.ShownD = Mathf.Max(e.ShownD, shorten);
+            if (e.Rate <= 0f) e.Rate = CrashConstants.RateMin * e.RateFactor;
+            Crumple(e);
+            if (due < 0f) due = Now;
+            RequestRedraw(false);
         }
 
         /// <summary>Lets the crumple go on by <paramref name="dt"/> seconds: whole texels passed are drawn, together.</summary>
@@ -192,6 +240,8 @@ namespace TerrainEditor
                 int before = Mathf.FloorToInt(e.ShownD) * 100 + Mathf.FloorToInt(e.ShownS);
                 float share = e.TargetD > 0f ? e.TargetS / e.TargetD : 0f;
                 e.ShownD = Mathf.Min(e.TargetD, e.ShownD + e.Rate * dt);
+                // With the shortening from the run, this only brings in what the run's samples don't give (an end with nothing
+                // facing it shortens further than the crush it used): the samples push it ahead as the cars close.
                 e.ShownS = Mathf.Min(e.TargetS, Mathf.Max(e.ShownS, e.ShownD * share));
                 if (Mathf.FloorToInt(e.ShownD) * 100 + Mathf.FloorToInt(e.ShownS) == before) continue;
                 Crumple(e);
@@ -643,6 +693,13 @@ namespace TerrainEditor
             }
             float ms = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000f / System.Diagnostics.Stopwatch.Frequency;
             SlowestRedrawMilliseconds = Mathf.Max(SlowestRedrawMilliseconds, ms);
+            if (due >= 0f)
+            {
+                LateFrames = Mathf.Max(LateFrames, (Now - due) * 60f);
+                due = -1f;
+            }
+            Version++;
+            if (TryGetComponent(out WreckPose posed)) posed.Reground();
             Drawn?.Invoke(this);
         }
 

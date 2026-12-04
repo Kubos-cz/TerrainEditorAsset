@@ -201,22 +201,25 @@ namespace TerrainEditor
             return null;
         }
 
-        /// <summary>Every derailed vehicle's lowest corner on <paramref name="surface"/> under it (an override's less
-        /// its lift).</summary>
-        private static string Resting(IEnumerable<TrainController> trains, System.Func<RollingStock, float> surface)
+        /// <summary>
+        /// Every derailed vehicle on <paramref name="surface"/> (at a world point): its model's underside touches it
+        /// somewhere and is nowhere in it (docs/CrashV2.md 4.6: it rests on its cells, not on the corners of its bounds).
+        /// </summary>
+        private static string Resting(IEnumerable<TrainController> trains, System.Func<Vector3, float> surface)
         {
             foreach (TrainController train in trains)
                 foreach (RollingStock vehicle in train.Vehicles)
                 {
                     if (!vehicle.OffTrack) continue;
                     Transform at = vehicle.transform;
-                    float lowest = float.PositiveInfinity;
-                    for (int i = 0; i < 8; i++)
-                        lowest = Mathf.Min(lowest, at.TransformPoint(WreckPose.Corner(vehicle.LocalBounds, i)).y);
-                    float over = lowest - surface(vehicle);
-                    bool lifted = Mathf.Abs(over - WreckPose.OverrideLift) < 0.05f; // on top of its neighbour
-                    if (Mathf.Abs(over) > 0.05f && !lifted)
-                        return $"{train.TrainName} {vehicle.displayName}: lowest corner {over:0.000} above the surface";
+                    float touch = float.PositiveInfinity;
+                    foreach (var (offset, low) in WreckPose.Underside(vehicle, at.rotation, 1f))
+                    {
+                        Vector3 p = at.position + offset + new Vector3(0f, low, 0f);
+                        touch = Mathf.Min(touch, p.y - surface(p));
+                    }
+                    if (Mathf.Abs(touch) > 0.05f)
+                        return $"{train.TrainName} {vehicle.displayName}: lowest point {touch:0.000} above the surface";
                 }
             return null;
         }
@@ -230,14 +233,7 @@ namespace TerrainEditor
             string problem = FullSpeed(t, out TrainController a, out TrainController b);
             if (problem != null) return problem;
             if (Finish(new[] { a, b }) == 0) return "nothing derailed";
-            return Resting(new[] { a, b }, vehicle =>
-            {
-                Vector3 flat = vehicle.transform.forward;
-                flat.y = 0f;
-                WreckPose.TryHighestGround(t.World, vehicle.LocalBounds, vehicle.transform.position,
-                                           Quaternion.LookRotation(flat), out float ground);
-                return ground;
-            });
+            return Resting(new[] { a, b }, p => WreckPose.TryGround(t.World, p, out float ground) ? ground : 0f);
         }
 
         private static TrackPosition Eastward(TestWorld t, float x, float dir)
@@ -252,7 +248,7 @@ namespace TerrainEditor
         /// at full speed head-on on it.
         /// </summary>
         private static string CrashOnRun(TestWorld t, int ground, int level, bool physics, out TrainController a,
-                                         out TrainController b)
+                                         out TrainController b, int cars = 0)
         {
             a = b = null;
             for (int x = 2; x < 30; x++)
@@ -270,6 +266,8 @@ namespace TerrainEditor
                     ? p : throw new System.Exception($"no track at x {x}");
             a = PlaceTrain(t, At(8f, 1f));
             b = PlaceTrain(t, At(23f, -1f));
+            AddCars(a, cars);
+            AddCars(b, cars);
             TrainController first = a, second = b;
             string problem = Simulate(t, new[] { a, b }, 15f, until: () => AllCrashed(first, second));
             if (problem != null) return problem;

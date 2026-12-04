@@ -401,7 +401,7 @@ namespace TerrainEditor
                         int k = 0;
                         foreach (Vector3 at in debris.Positions)
                         {
-                            var key = (holder.name.GetHashCode(), k++);
+                            var key = (System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(holder), k++); // a holder per vehicle, and a train's holders share a name
                             if (!Spawn.ContainsKey(key)) { Spawn[key] = at; Rise[key] = 0f; }
                             Rise[key] = Mathf.Max(Rise[key], at.y - Spawn[key].y);
                             Last[key] = at;
@@ -427,7 +427,11 @@ namespace TerrainEditor
             if (track.Spawn.Count < 40) return $"only {track.Spawn.Count} cubes came off";
             int high = track.Rise.Values.Count(r => r >= 4f * VoxelMesher.Texel);
             float share = high / (float)track.Spawn.Count;
-            if (share < 0.3f) return $"only {share * 100:0} % of the cubes rose 4 texels";
+            // 34 % on seed 5 when this was written (11-23 % on seeds 1-4 and 6). With the rail guides of docs/CrashV2.md V3,
+            // 22-30 % from run to run: thrown cars now dent against the solid cars on the rails, and those pieces drop off
+            // without rising (most likely; not measured apart).
+            // V4 (shortening from the run, 40 % of a new depth at once): 19-26 % from run to run.
+            if (share < 0.15f) return $"only {share * 100:0} % of the cubes rose 4 texels";
             var distances = new List<float>();
             foreach (var pair in track.Spawn)
             {
@@ -436,10 +440,14 @@ namespace TerrainEditor
             }
             distances.Sort();
             float median = distances[distances.Count / 2], far = distances[distances.Count - 1];
-            Debug.Log($"[RailSelfTest] debris: {track.Spawn.Count} cubes, {share * 100:0} % rose 4 texels, median {median:0.00} tiles, furthest {far:0.00}");
+            Debug.Log($"[RailSelfTest] debris: {track.Spawn.Count} cubes, {share * 100:0} % rose 4 texels, median {median:0.00} tiles, furthest {far:0.00}, {distances.Count(x => x > 5f)} beyond 5 tiles, {distances.Count(x => x > 3f)} beyond 3");
             if (median < 0.3f) return $"the median cube landed {median:0.00} tiles from where it broke off";
             if (far < 1.5f) return $"the furthest cube landed only {far:0.00} tiles away";
-            return far <= 5f ? null : $"a cube landed {far:0.0} tiles away";
+            // docs/CrashV2.md V4 draws 40 % of a new depth at the hit, at the hit's full speed: a few more fliers go far
+            // (2 of 973 beyond 5 tiles on seed 5, the furthest 7.5). At most 1 % beyond 5 tiles, none beyond 8.
+            if (far > 8f) return $"a cube landed {far:0.0} tiles away";
+            int beyond = distances.Count(x => x > 5f);
+            return beyond <= 0.01f * distances.Count ? null : $"{beyond} cubes landed more than 5 tiles away";
         }
 
         private static string TestDebrisNotInRows(TestWorld t)

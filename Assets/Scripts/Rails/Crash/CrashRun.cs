@@ -51,6 +51,13 @@ namespace TerrainEditor
         /// <summary>Per sample, per body: centre position along +x relative to its start (m), speed (m/s), still on the line.</summary>
         public List<float[]> X = new List<float[]>(), V = new List<float[]>();
         public List<bool[]> OnLine = new List<bool[]>();
+        /// <summary>
+        /// Per sample, per body (docs/CrashV2.md 4.3-4.4): half the sum of the angles at its two couplers (degrees, towards
+        /// chain +y), its sideways load as a share of what derails it (signed, chain +y), how near an end is to climbing
+        /// (closing speed over the override speed, 0 to 1; + its +x end, - its -x end), and the crush used at each end (m).
+        /// </summary>
+        public List<float[]> Turn = new List<float[]>(), Load = new List<float[]>(), Climb = new List<float[]>(),
+                             UsedBack = new List<float[]>(), UsedFront = new List<float[]>();
         public float[] Energy, StructurePeak, Capacity, CrushBack, CrushFront;
         /// <summary>Per body: the work done on each end (J), the depth it is mangled to and how much shorter it is (texels), and the
         /// fraction of the vehicle that is damaged (0 to 1 or more), for its condition.</summary>
@@ -214,6 +221,39 @@ namespace TerrainEditor
                 for (int i = 0; i < n; i++) { xs[i] = (float)(b[i].X - x0[i]); vs[i] = (float)b[i].V; on[i] = onLine[i]; }
                 result.X.Add(xs); result.V.Add(vs); result.OnLine.Add(on);
                 result.SampleCount++;
+                // What the playback shows before an event (read only: the run goes on the same).
+                var turn = new float[n]; var load = new float[n]; var climb = new float[n]; var ub = new float[n]; var uf = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    ub[i] = (float)b[i].UsedBack;
+                    uf[i] = (float)b[i].UsedFront;
+                    if (!onLine[i]) continue;
+                    double threshold = CrashConstants.BuckleLV * build[i].Grip * b[i].Mass * CrashConstants.Gravity;
+                    load[i] = (float)(lateral[i] / threshold);
+                }
+                for (int k = 0; k + 1 < chain.Count; k++)
+                {
+                    int i = chain[k], j = chain[k + 1];
+                    if (!onLine[i] || !onLine[j]) continue;
+                    Link link = chainLinks[k];
+                    turn[i] += (float)(0.5 * Angle(i, 1, link));
+                    turn[j] += (float)(0.5 * Angle(j, 0, link));
+                    double closing = b[i].V - b[j].V;
+                    if (ChainLink.Compression(b[i], b[j]) <= 0 || closing <= 0) continue;
+                    int lighter = b[i].Mass <= b[j].Mass ? i : j;
+                    float share = (float)Math.Min(1.0, closing / (CrashConstants.OverrideSpeed * build[lighter].Climb));
+                    float signed = lighter == i ? share : -share;
+                    if (Math.Abs(signed) > Math.Abs(climb[lighter])) climb[lighter] = signed;
+                }
+                // Off the line, a body keeps what it showed last on it: the playback eases between samples, and a build-up
+                // easing back to nothing in the frames before the vehicle is let go would be a jump back at the hand-over.
+                if (result.Turn.Count > 0)
+                {
+                    float[] pt = result.Turn[result.Turn.Count - 1], pl = result.Load[result.Load.Count - 1], pc = result.Climb[result.Climb.Count - 1];
+                    for (int i = 0; i < n; i++)
+                        if (!onLine[i]) { turn[i] = pt[i]; load[i] = pl[i]; climb[i] = pc[i]; }
+                }
+                result.Turn.Add(turn); result.Load.Add(load); result.Climb.Add(climb); result.UsedBack.Add(ub); result.UsedFront.Add(uf);
             }
 
             void Derail(int i, DerailMode mode, int sideY, double excess, int overEnd = 0)

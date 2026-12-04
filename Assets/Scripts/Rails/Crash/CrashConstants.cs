@@ -42,9 +42,32 @@ namespace TerrainEditor
         /// Limits for thrown vehicles. Bodies that start inside each other (a pile of crushed cars, cars carried through them)
         /// are pushed apart by the physics engine, by default at 10 tiles/s, which flings them across the map.
         /// </summary>
-        public const float WreckPushOut = 1.2f;      // tiles/s at most when pushed out of an overlap
+        // Tiles/s at most when pushed out of an overlap. docs/CrashV2.md has 3 from V3 on; at 3 no thrown car rolled over in
+        // 10 crashes (the sliced shapes of a car tipping onto its side were pushed back out of the ground), at 1.2 five did.
+        public static float WreckPushOut = 1.2f;
         public const float WreckMaxSpeed = 4.5f;     // tiles/s: a train runs at 3, and a kick adds a little
-        public const float WreckMaxSpin = 6f;        // rad/s
+        public static float WreckMaxSpin = 3f;       // rad/s: a car rolls over in about a second, it doesn't cartwheel
+        /// <summary>Tiles/s: the most a thrown body may move upwards (with gravity at 3, about a sixth of a tile of jump).</summary>
+        public static float WreckMaxRise = 1f;
+        /// <summary>Tiles/s: the most one step's contact with a body that can't give (kinematic) may add to a thrown body's speed.</summary>
+        public static float WreckMaxShove = 1.5f;
+        /// <summary>Seconds of damped physics a crash gets after its time is up while something still moves (docs/CrashV2.md 4.6).</summary>
+        public static float SettleSeconds = 2f;
+        /// <summary>Texels a vehicle on the rails slews sideways, at most, as its wheels ride up the rail before it buckles off.</summary>
+        public static float SlewMax = 1.5f;
+        /// <summary>Seconds over which the throw of a vehicle leaving the rails is given, as a force (docs/CrashV2.md 4.3).</summary>
+        public static float KickSeconds = 0.2f;
+        /// <summary>Whether the vehicles on the rails show the run's build-up before an event (docs/CrashV2.md 4.3). A switch for the lab and the self-test.</summary>
+        public static bool ShowBuildUp = true;
+        /// <summary>
+        /// Tiles/s²: the most a rail guide pushes its vehicle along the track against something the run doesn't know of (a
+        /// thrown car, an earlier wreck): the run's own <see cref="PloughPush"/> for a 40 t car (docs/CrashV2.md 4.2).
+        /// </summary>
+        public static float GuidePush = 1.7f;
+        /// <summary>Tiles/s²: the most it pulls when nothing is in the way (it follows the run within a texel).</summary>
+        public static float GuideHold = 100f;
+        /// <summary>A guided vehicle pushed sideways or up by more than this share of its weight for 3 steps leaves the rails.</summary>
+        public static float GuideBreakShare = BuckleLV;
 
         /// <summary>Tiles per second squared, for derailed vehicles tumbling (real gravity looks floaty at this scale).</summary>
         public const float WreckGravity = 3f;

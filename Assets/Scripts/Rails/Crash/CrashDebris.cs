@@ -225,7 +225,11 @@ namespace TerrainEditor
                         if (p.Velocity.magnitude < RestSpeed && p.Spin.magnitude < RestSpin) Rest(ref p, ground, half);
                     }
                 }
-                // Stuck in a hole or off the map: it stays where it is after the time is up.
+                // Time up: put down on the ground under it (never left in the air, docs/CrashV2.md V2); stuck in a hole or off
+                // the map, it stays where it is.
+                if (p.Age > RestSeconds && !p.Resting && world != null && WreckPose.TryGround(world, p.Position, out float under) &&
+                    p.Position.y >= under - LowestBelow(p, half) - 1e-4f)
+                    Rest(ref p, under, half);
                 if (p.Age > RestSeconds && !p.Resting)
                 {
                     p.Velocity = Vector3.zero;

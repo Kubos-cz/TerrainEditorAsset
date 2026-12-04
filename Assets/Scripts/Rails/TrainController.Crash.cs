@@ -169,6 +169,14 @@ namespace TerrainEditor
             damage.SetTarget(endA, depth, shortening, speed, within);
         }
 
+        /// <summary>The run has an end of vehicle <paramref name="index"/> shortened by <paramref name="texels"/> now.</summary>
+        internal void ShortenEvent(int index, int endA, float texels, int seed)
+        {
+            if (texels < 1f) return;
+            VehicleDamage damage = DamageOf(vehicles[index], seed * 31 + index);
+            if (damage != null) damage.SetShortening(endA, texels);
+        }
+
         /// <summary>An override: the vehicle <paramref name="index"/> is climbed over at its end A (+1) or B, or climbs.</summary>
         internal void SetRole(int index, int endA, int role)
         {
@@ -448,7 +456,7 @@ namespace TerrainEditor
             if (!under.IsValid) return false;
             var onTrack = new Pose(vehicle.transform.position, vehicle.transform.rotation);
             vehicle.OffTrack = true;
-            if (Network.WreckPhysics && Network.World.GenerateColliders && !Network.IsTunnel(under.Segment))
+            if (Network.WreckPhysics && !Network.IsTunnel(under.Segment)) // the crash brings its own ground (docs/CrashV2.md 4.1)
             {
                 body = new WreckSimulator.Body
                 {
@@ -457,9 +465,11 @@ namespace TerrainEditor
                 };
                 return true;
             }
-            Pose target = WreckPose.TargetFor(Network, vehicle, onTrack, under, outcome);
+            Pose target = WreckPose.Place(Network, vehicle, onTrack, under, outcome);
             if (!vehicle.TryGetComponent(out WreckPose pose)) pose = vehicle.gameObject.AddComponent<WreckPose>();
-            pose.Begin(onTrack, target);
+            pose.Begin(onTrack, target, velocity);
+            pose.Remember(Network, onTrack, under, outcome);
+            WreckPose.Reseat(Network, vehicle);
             return true;
         }
 

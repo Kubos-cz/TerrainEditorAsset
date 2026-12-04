@@ -30,6 +30,8 @@ namespace TerrainEditor
             RunTimelineChecks();
             RunPlaybackChecks();
             RunCrumpleChecks();
+            RunWreckRestChecks();
+            RunContinuousChecks();
         }
 
         private static ChainBody Wagon(float tonnes, float velocity, float yield = CrashConstants.EndYield,

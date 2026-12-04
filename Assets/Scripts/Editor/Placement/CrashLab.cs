@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
@@ -12,7 +13,7 @@ namespace TerrainEditor
     /// </summary>
     public static class CrashLab
     {
-        public enum Kind { HeadOn, RearEnd, Curve, Bridge }
+        public enum Kind { HeadOn, RearEnd, Curve, Bridge, Freight }
 
         private const string TrackFolder = "Assets/Prefabs/Placeables/Track";
         private const string EngineFolder = "Assets/Prefabs/Placeables/Trains/Engines";
@@ -29,6 +30,9 @@ namespace TerrainEditor
             target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
 
         /// <summary>Stages a crash. Returns what it did, or why it couldn't.</summary>
+        /// <summary>Cars behind each engine on the straight line crashes (the sample has 4).</summary>
+        public static int Cars = 4;
+
         public static string Build(Kind kind, int seed)
         {
             if (!Application.isPlaying) return "Enter Play mode first.";
@@ -38,22 +42,25 @@ namespace TerrainEditor
 
             var network = world.GetComponent<RailNetwork>() ?? world.gameObject.AddComponent<RailNetwork>();
             var structures = world.GetComponent<TrackStructures>() ?? world.gameObject.AddComponent<TrackStructures>();
-            if (!world.GenerateColliders)
-            {
-                // The scene's World has colliders off, and the wrecks tumble on them: switch them on for the lab.
-                Set(world, "generateColliders", true);
-                foreach (VoxelTerrain b in world.Blocks) b.Rebuild();
-            }
+            // The World's settings stay as the game has them (Generate Colliders off): a crash brings its own ground.
             network.Accidents = true;
             network.CrashSeed = seed;
 
-            int length = kind == Kind.Curve ? 8 : 28, width = kind == Kind.Curve ? 8 : 5;
+            // Longer trains need a longer line: about 1.25 tiles a car beyond the 4 of the sample.
+            float extra = kind == Kind.Curve ? 0f : Mathf.Max(0, Cars - 4) * 1.25f;
+            int length = kind == Kind.Curve ? 8 : 28 + 4 * Mathf.CeilToInt(extra * 2f / 4f), width = kind == Kind.Curve ? 8 : 5;
             if (!FindSite(world, length, width, kind == Kind.Bridge, out VoxelTerrain block, out int x0, out int z0, out int level))
                 return "Found no clear flat stretch of ground for it.";
 
-            var engine = AssetDatabase.LoadAssetAtPath<TrainController>($"{EngineFolder}/Engine_Diesel_E9.prefab");
+            bool freight = kind == Kind.Freight;
+            var engine = AssetDatabase.LoadAssetAtPath<TrainController>($"{EngineFolder}/{(freight ? "Engine_Diesel_BNSF" : "Engine_Diesel_E9")}.prefab");
             var coach = AssetDatabase.LoadAssetAtPath<RollingStock>($"{WagonFolder}/Wagon_Coach.prefab");
-            if (engine == null || coach == null) return "The sample trains are missing (Tools > Voxel Terrain > Create Sample Trains).";
+            // A freight train: flatbeds, a hopper and a tank, the low, light cars that pile up and cross.
+            RollingStock[] consist = freight
+                ? new[] { "Wagon_Flatbed", "Wagon_Hopper", "Wagon_Flatbed", "Wagon_Tank" }
+                    .Select(n => AssetDatabase.LoadAssetAtPath<RollingStock>($"{WagonFolder}/{n}.prefab")).ToArray()
+                : new[] { coach };
+            if (engine == null || coach == null || consist.Any(c => c == null)) return "The sample trains are missing (Tools > Voxel Terrain > Create Sample Trains).";
 
             TrainController a, b2;
             if (kind == Kind.Curve)
@@ -69,8 +76,8 @@ namespace TerrainEditor
                 Place(block, "Track_Curve", 12 + ox, 8 + oz, 3);
                 Place(block, "Track_Straight", 10 + ox, 11 + oz, 0);
                 network.EnsureBuilt();
-                a = Make(world, network, engine, coach, new TrackPosition { Segment = SegmentAt(network, block, 10 + ox, 11 + oz), S = 0.6f, Dir = 1 }, 2, true);
-                b2 = Make(world, network, engine, coach, new TrackPosition { Segment = SegmentAt(network, block, 13 + ox, 14 + oz), S = 0.6f, Dir = -1 }, 2, true);
+                a = Make(world, network, engine, consist, new TrackPosition { Segment = SegmentAt(network, block, 10 + ox, 11 + oz), S = 0.6f, Dir = 1 }, 2, true);
+                b2 = Make(world, network, engine, consist, new TrackPosition { Segment = SegmentAt(network, block, 13 + ox, 14 + oz), S = 0.6f, Dir = -1 }, 2, true);
                 if (a == null || b2 == null) return "Couldn't put the trains on the oval.";
                 Frame(world, a.Front.Position, 10f, 70f, 45f);
             }
@@ -99,16 +106,16 @@ namespace TerrainEditor
                 }
                 network.EnsureBuilt();
                 structures.Refresh();
-                int cars = 4;
+                int cars = Mathf.Max(1, Cars);
                 if (kind == Kind.RearEnd)
                 {
-                    b2 = Make(world, network, engine, coach, At(network, block, x0, z0, 24.5f, 1), cars, false);
-                    a = Make(world, network, engine, coach, At(network, block, x0, z0, 11.5f, 1), cars, true);
+                    b2 = Make(world, network, engine, consist, At(network, block, x0, z0, 24.5f + 2f * extra, 1), cars, false);
+                    a = Make(world, network, engine, consist, At(network, block, x0, z0, 11.5f + extra, 1), cars, true);
                 }
                 else
                 {
-                    a = Make(world, network, engine, coach, At(network, block, x0, z0, 11.5f, 1), cars, true);
-                    b2 = Make(world, network, engine, coach, At(network, block, x0, z0, 17.5f, -1), cars, true);
+                    a = Make(world, network, engine, consist, At(network, block, x0, z0, 11.5f + extra, 1), cars, true);
+                    b2 = Make(world, network, engine, consist, At(network, block, x0, z0, 17.5f + extra, -1), cars, true);
                 }
                 if (a == null || b2 == null) return "Couldn't put the trains on the track.";
                 Frame(world, (a.Front.Position + b2.Front.Position) * 0.5f, 15f, 62f, 32f);
@@ -166,13 +173,13 @@ namespace TerrainEditor
             return new TrackPosition { Segment = network.GetSegment(block.GetObject(x, z + i * 4, VoxelSlot.Center), 0), S = along - i * 4, Dir = dir };
         }
 
-        private static TrainController Make(VoxelWorld world, RailNetwork network, TrainController engine, RollingStock coach,
+        private static TrainController Make(VoxelWorld world, RailNetwork network, TrainController engine, RollingStock[] consist,
                                             TrackPosition front, int cars, bool running)
         {
             if (!front.IsValid) return null;
             TrainController train = Object.Instantiate(engine, world.transform);
             train.Init(network, front);
-            for (int i = 0; i < cars; i++) train.AddCar(coach);
+            for (int i = 0; i < cars; i++) train.AddCar(consist[i % consist.Length]);
             train.name = train.TrainName;
             if (running) train.StartEngine();
             trains.Add(train);
@@ -233,9 +240,10 @@ namespace TerrainEditor
 
         private void OnGUI()
         {
-            EditorGUILayout.HelpBox("Play mode only. Stages a crash on a clear flat stretch of the world (it switches the " +
-                                    "world's colliders on) so it can be looked at and tuned.", MessageType.None);
+            EditorGUILayout.HelpBox("Play mode only. Stages a crash on a clear flat stretch of the world (the " +
+                                    "world as the game has it) so it can be looked at and tuned.", MessageType.None);
             seed = EditorGUILayout.IntField("Seed", seed);
+            CrashLab.Cars = Mathf.Clamp(EditorGUILayout.IntField("Cars per train", CrashLab.Cars), 1, 16);
             bool nowSlow = EditorGUILayout.Toggle("Slow motion (30 %)", slow);
             if (nowSlow != slow)
             {
@@ -244,9 +252,9 @@ namespace TerrainEditor
             }
             using (new EditorGUI.DisabledScope(!Application.isPlaying))
             {
-                foreach (CrashLab.Kind kind in new[] { CrashLab.Kind.HeadOn, CrashLab.Kind.RearEnd, CrashLab.Kind.Curve, CrashLab.Kind.Bridge })
+                foreach (CrashLab.Kind kind in new[] { CrashLab.Kind.HeadOn, CrashLab.Kind.RearEnd, CrashLab.Kind.Curve, CrashLab.Kind.Bridge, CrashLab.Kind.Freight })
                     if (GUILayout.Button(kind == CrashLab.Kind.HeadOn ? "Head-on" : kind == CrashLab.Kind.RearEnd ? "Rear-end" :
-                                         kind == CrashLab.Kind.Curve ? "On a curve" : "On a bridge"))
+                                         kind == CrashLab.Kind.Curve ? "On a curve" : kind == CrashLab.Kind.Bridge ? "On a bridge" : "Freight head-on"))
                         status = CrashLab.Build(kind, seed);
                 if (GUILayout.Button("Reset"))
                 {

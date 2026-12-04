@@ -232,6 +232,8 @@ namespace TerrainEditor
         public void DeleteTrain(TrainController train)
         {
             if (train == null) return;
+            // Wrecks of other trains that lie on it fall onto what is under it (docs/CrashV2.md 4.6, M6).
+            if (train.Network != null) WreckSimulator.For(train.Network).Resettle(train);
             train.ReleaseTrack(); // before destroying it (docs/RailNetwork.md section 6.5)
             train.ClearCrashObjects(); // its debris goes with it
             foreach (RollingStock vehicle in train.Vehicles)

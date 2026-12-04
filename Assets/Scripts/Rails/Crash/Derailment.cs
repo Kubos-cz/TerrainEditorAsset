@@ -31,6 +31,9 @@ namespace TerrainEditor
         public int Side;
         /// <summary>m/s: how much the crash changed its speed.</summary>
         public float Severity;
+        /// <summary>An override: the vehicle it climbed, and which of its own ends went over (+1 its A end, local +z).</summary>
+        public RollingStock Climbed;
+        public int ClimbEnd;
     }
 
     /// <summary>Which vehicles leave the rails in a crash (docs/TrainCollisions.md sections 2.3 and 6.2).</summary>
