@@ -65,9 +65,12 @@ CUTS = [
     # then the traction whine rises with speed while the train moves off and fades.
     (ELECTRIC, 0.0, 3.7, "Sfx_Electric_Start_01", "Train", "oneshot", 0.0),
     (ELECTRIC, 0.0, 3.7, "Sfx_Electric_Stop_01", "Train", "oneshot", 0.0),    # played backwards: sweeps down
-    (ELECTRIC, 1.6, 3.7, "Loop_Electric_Fan", "Train", "loop", -3.0),         # the steady inverter tone
-    (ELECTRIC, 9.0, 12.0, "Loop_Electric_Whine", "Train", "loop", 0.0),       # slowly rising whine
-    (ELECTRIC, 4.2, 7.0, "Loop_Electric_Motor", "Train", "loop", 0.0),        # hardest pull
+    # Electric loops: the recording is a train pulling away over rail joints, so any stretch of it pulses when
+    # looped. Each loop is a spectral freeze of a stretch instead (see freeze): the median spectrum, so the joint
+    # thumps drop out, with its tonal lines kept in tune and the rest resynthesised as steady noise.
+    (ELECTRIC, 1.55, 3.75, "Loop_Electric_Fan", "Train", "loop", -3.0),       # the steady inverter tone
+    (ELECTRIC, 9.0, 14.5, "Loop_Electric_Whine", "Train", "loop", 0.0),       # whine, glide taken out
+    (ELECTRIC, 4.2, 7.5, "Loop_Electric_Motor", "Train", "loop", 0.0),        # hardest pull
     # Curve squeal: the 4.5 kHz flange squeal is steadiest at 54.8-58.3 s (strong, pitch within 0.3 %).
     (SCREECH, 54.8, 58.4, "Loop_Squeal", "Train", "loop", 0.0),
 ]
@@ -84,11 +87,17 @@ RAMPS = {
 #   flatten  - loudness evened out over 0.25 s windows, for a loop cut from a swell.
 TREAT = {
     "Sfx_Electric_Stop_01": "reverse",
-    "Loop_Electric_Fan": "flatten",
-    "Loop_Electric_Whine": "pingpong",
-    "Loop_Electric_Motor": "pingpong",
+    "Loop_Electric_Fan": "freeze",
+    "Loop_Electric_Whine": "freeze",
+    "Loop_Electric_Motor": "freeze",
     "Loop_Squeal": "flatten",
 }
+
+# Pitch glides to take out: name -> (Hz at cut start, Hz at cut end) of a tracked line; the cut is resampled so
+# that line stays at its start pitch.
+GLIDES = {"Loop_Electric_Whine": (654.0, 872.0)}
+LOWPASS = {}
+FREEZE_SECONDS = 6.0
 FADE_IN = {"Sfx_Electric_Start_01": 0.3}
 
 # One-shot fade-out (s) where a cut ends mid-sound; default 0.12.
@@ -121,6 +130,58 @@ def flatten(x, win_s=0.5):
     return x / env * np.sqrt(np.mean(x * x))
 
 
+def deglide(x, f0, f1):
+    """Resamples x so a line gliding linearly from f0 to f1 Hz stays at f0 (plays faster where it was lower)."""
+    n = len(x)
+    pos, out = 0.0, []
+    while pos < n - 1:
+        out.append(pos)
+        f = f0 + (f1 - f0) * pos / n
+        pos += f / f0
+    return np.interp(np.array(out), np.arange(n), x)
+
+
+def detrend(x, frame_s=0.1):
+    """Takes out a straight-line trend of the loudness (in dB) without touching faster changes."""
+    n = int(frame_s * dsp.SR)
+    k = len(x) // n
+    db = np.array([dsp.rms_db(x[i * n:(i + 1) * n]) for i in range(k)])
+    t = (np.arange(k) + 0.5) * n
+    a, b = np.polyfit(t, db, 1)
+    trend = a * np.arange(len(x)) + b
+    return x * 10 ** ((trend.mean() - trend) / 20)
+
+
+def freeze(x, seconds, n_fft=4096, hop=1024, seed=7):
+    """A steady, seamless loop with the median spectrum of x.
+
+    Bins that stand 6 dB above the smoothed spectral floor are tones: they keep a steady phase advance, so they
+    stay in tune. The other bins get a new random phase every frame, which sounds like steady noise. The frames
+    wrap round the end, so the result loops without a seam.
+    """
+    rng = np.random.default_rng(seed)
+    win = np.hanning(n_fft)
+    frames = [np.abs(np.fft.rfft(x[i:i + n_fft] * win)) for i in range(0, len(x) - n_fft, hop)]
+    mag = np.median(np.array(frames), axis=0)
+    k = 31
+    floor = np.convolve(np.pad(mag, k // 2, mode="edge"), np.ones(k) / k, mode="valid")
+    tonal = mag > floor * 2.0
+    m = int(seconds * dsp.SR) // hop
+    length = m * hop
+    out = np.zeros(length)
+    norm = np.zeros(length)
+    bins = np.arange(len(mag))
+    phase = rng.uniform(0, 2 * np.pi, len(mag))
+    advance = 2 * np.pi * bins * hop / n_fft
+    for f in range(m):
+        phase = np.where(tonal, phase + advance, rng.uniform(0, 2 * np.pi, len(mag)))
+        frame = np.fft.irfft(mag * np.exp(1j * phase), n_fft) * win
+        idx = (f * hop + np.arange(n_fft)) % length
+        np.add.at(out, idx, frame)
+        np.add.at(norm, idx, win * win)
+    return out / np.maximum(norm, 1e-6)
+
+
 def decode(path):
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
@@ -145,17 +206,25 @@ def main(scratch=None):
         x = cache[src]
         x = x[int(a * dsp.SR): None if b is None else int(b * dsp.SR)].astype(np.float64)
         x = x - np.mean(x)
+        if name in GLIDES:
+            x = deglide(x, *GLIDES[name])
         treat = TREAT.get(name)
+        if treat == "detrend":
+            x = detrend(x)
+        elif treat == "freeze":
+            x = freeze(x, FREEZE_SECONDS)
         if treat == "reverse":
             x = x[::-1].copy()
         elif treat == "pingpong":
             x = np.concatenate([x, x[-2:0:-1]])
         elif treat == "flatten":
             x = flatten(x)
+        if name in LOWPASS:
+            x = dsp.lowpass(x, LOWPASS[name])
         if name in HIGHPASS:
             x = dsp.highpass(x, HIGHPASS[name])
         x = dsp.normalize_rms(x, dsp.LEVELS[kind] + gain)
-        if name.startswith("Loop_") and treat == "pingpong":
+        if name.startswith("Loop_") and treat in ("pingpong", "freeze"):
             pass    # already continuous at the seam
         elif name.startswith("Loop_"):
             x = dsp.loop_crossfade(x, LOOP_XFADE.get(name, 0.3))

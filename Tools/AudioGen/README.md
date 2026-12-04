@@ -74,8 +74,7 @@ the bank points at the stand-ins again.
 | `Sfx_Diesel_Start_01`, `Sfx_Diesel_Stop_01` | idling file 60-63.5 s and 70-73.5 s, sped up from 35 % (start) and slowed to 30 % (stop); there is no real crank in the recordings |
 | `Sfx_AirRelease_01`, `_02` | air-or-steam-pressure-release 0-4.4 s (the hiss at the start), and 0-2.6 s with a 1 s fade |
 | `Sfx_Electric_Start_01`, `_Stop_01` | electric-train 0-3.7 s (inverter sweep up to its steady tone); stop is the same played backwards |
-| `Loop_Electric_Fan` | electric-train 1.6-3.7 s (steady inverter tone, loudness evened out) |
-| `Loop_Electric_Whine`, `_Motor` | electric-train 9-12 s and 4.2-7 s, each forwards then backwards so the rising pitch loops without a jump |
+| `Loop_Electric_Fan`, `_Whine`, `_Motor` | electric-train 1.55-3.75 s, 9-14.5 s (pitch glide taken out) and 4.2-7.5 s, each as a 6 s spectral freeze: the median spectrum with its tones kept in tune, so the rail-joint thumps of the pass-by don't pulse in the loop |
 | `Loop_Squeal` | train-horn-and-wheel-screeches 54.8-58.4 s (steady 4.5 kHz flange squeal), high-passed at 900 Hz, loudness evened out |
 | `Loop_Rumble` | train-running-sound 0.2-7.6 s (wheels with joint clicks) |
 | `Loop_BrakeSqueal` | train-stopping 1.5-10.0 s, high-passed at 700 Hz (squeal only; the rumble loop plays under it) |
