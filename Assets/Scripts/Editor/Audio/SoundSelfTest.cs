@@ -175,7 +175,9 @@ namespace TerrainEditor
                 string id = (string)f.GetRawConstantValue();
                 if (id.EndsWith(".")) continue;   // prefixes
                 SoundDef d = bank.Get(id);
-                if (d == null || d.clips == null || d.clips.Length == 0 || d.clips.Any(c => c == null)) missing.Add(id);
+                if (d == null || d.clips == null || d.clips.Any(c => c == null)) missing.Add(id);
+                // Train sounds without a real recording are left silent on purpose (generated stand-ins removed).
+                else if (d.clips.Length == 0 && !id.StartsWith("Train.")) missing.Add(id);
             }
             return missing.Count == 0 ? null : "missing or without clips: " + string.Join(", ", missing);
         }

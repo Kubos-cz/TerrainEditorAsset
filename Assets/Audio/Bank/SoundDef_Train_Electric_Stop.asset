@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: SoundDef_Train_Electric_Stop
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Electric.Stop
-  clips:
-  - {fileID: 8300000, guid: 12e9cfa68cf366149a55903e0a3f9fe0, type: 3}
+  clips: []
   volume: 0.8
   volumeJitter: 0
   pitch: 1

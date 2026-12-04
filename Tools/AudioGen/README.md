@@ -74,5 +74,7 @@ the bank points at the stand-ins again.
 | `Loop_Rumble` | train-running-sound 0.2-7.6 s (wheels with joint clicks) |
 | `Loop_BrakeSqueal` | train-stopping 1.5-10.0 s, high-passed at 700 Hz (squeal only; the rumble loop plays under it) |
 
-Engine start and stop (`Sfx_Diesel_Start_01`, `Sfx_Diesel_Stop_01`) are still stand-ins: none of the recordings
-has a cranking start or a shutdown.
+Train sounds with no recording yet are silent: their generated stand-ins were removed from `Assets/Audio/Train/`
+(electric loops, start/stop, curve squeal, clacks, air and brake release, doors, electric horn). `train_sounds.py`
+still makes them if they are wanted back. The stand-ins that have a licensed version stay in git as the fallback for
+a fresh clone.

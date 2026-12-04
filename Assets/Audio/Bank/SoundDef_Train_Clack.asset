@@ -13,13 +13,7 @@ MonoBehaviour:
   m_Name: SoundDef_Train_Clack
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Clack
-  clips:
-  - {fileID: 8300000, guid: f290be22278353b4cb9e1c576bfd1c34, type: 3}
-  - {fileID: 8300000, guid: 372428b09b6152c48bf79207b2b79df9, type: 3}
-  - {fileID: 8300000, guid: c8a2585833885e04a975c79ae264bbab, type: 3}
-  - {fileID: 8300000, guid: cf19f64786716964c896adbcd447e2fe, type: 3}
-  - {fileID: 8300000, guid: 94e26c703e87ca544a76eaf6c6a933d6, type: 3}
-  - {fileID: 8300000, guid: d40cd59104bbfcf47a258d763842c3ae, type: 3}
+  clips: []
   volume: 0.7
   volumeJitter: 0
   pitch: 1

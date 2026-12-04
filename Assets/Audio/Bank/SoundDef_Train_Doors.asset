@@ -13,9 +13,7 @@ MonoBehaviour:
   m_Name: SoundDef_Train_Doors
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Doors
-  clips:
-  - {fileID: 8300000, guid: 22dac63014376fe40b7ed5786d4f9567, type: 3}
-  - {fileID: 8300000, guid: 468420bc602582c4dba386a1510e27e2, type: 3}
+  clips: []
   volume: 0.6
   volumeJitter: 0
   pitch: 1

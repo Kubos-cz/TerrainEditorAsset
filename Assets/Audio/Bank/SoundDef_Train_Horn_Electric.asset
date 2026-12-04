@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: SoundDef_Train_Horn_Electric
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Horn.Electric
-  clips:
-  - {fileID: 8300000, guid: 1243f54f3531f9046a0951704a302c32, type: 3}
+  clips: []
   volume: 1
   volumeJitter: 0
   pitch: 1
