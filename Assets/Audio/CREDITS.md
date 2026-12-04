@@ -14,3 +14,4 @@ stand-in of the same name. They are listed below because a shipped build contain
 | Loop_BrakeSqueal (Licensed) | https://pixabay.com/sound-effects/train-stopping-381855/ | spinopel | Pixabay Content License |
 | Sfx_AirRelease_01, _02 (Licensed) | https://pixabay.com/sound-effects/air-or-steam-pressure-release-29600/ | freesound_community | Pixabay Content License |
 | Loop_Electric_Fan, _Whine, _Motor, Sfx_Electric_Start_01, _Stop_01 (Licensed) | https://pixabay.com/sound-effects/electric-train-27377/ | freesound_community | Pixabay Content License |
+| Loop_Squeal (Licensed) | https://pixabay.com/sound-effects/train-horn-and-wheel-screeches-26626/ | freesound_community | Pixabay Content License |

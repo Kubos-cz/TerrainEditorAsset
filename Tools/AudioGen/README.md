@@ -76,10 +76,11 @@ the bank points at the stand-ins again.
 | `Sfx_Electric_Start_01`, `_Stop_01` | electric-train 0-3.7 s (inverter sweep up to its steady tone); stop is the same played backwards |
 | `Loop_Electric_Fan` | electric-train 1.6-3.7 s (steady inverter tone, loudness evened out) |
 | `Loop_Electric_Whine`, `_Motor` | electric-train 9-12 s and 4.2-7 s, each forwards then backwards so the rising pitch loops without a jump |
+| `Loop_Squeal` | train-horn-and-wheel-screeches 54.8-58.4 s (steady 4.5 kHz flange squeal), high-passed at 900 Hz, loudness evened out |
 | `Loop_Rumble` | train-running-sound 0.2-7.6 s (wheels with joint clicks) |
 | `Loop_BrakeSqueal` | train-stopping 1.5-10.0 s, high-passed at 700 Hz (squeal only; the rumble loop plays under it) |
 
 Train sounds with no recording yet are silent: their generated stand-ins were removed from `Assets/Audio/Train/`
-(curve squeal, clacks, brake release, doors, electric horn). `train_sounds.py`
+(clacks, brake release, doors, electric horn). `train_sounds.py`
 still makes them if they are wanted back. The stand-ins that have a licensed version stay in git as the fallback for
 a fresh clone.

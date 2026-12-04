@@ -33,6 +33,7 @@ RUNNING = "freesound_gamestudio-train-running-sound-384968.mp3"
 STOPPING = "spinopel-train-stopping-381855.mp3"
 AIR = "freesound_community-air-or-steam-pressure-release-29600.mp3"
 ELECTRIC = "freesound_community-electric-train-27377.mp3"
+SCREECH = "freesound_community-train-horn-and-wheel-screeches-26626.mp3"
 
 CUTS = [
     # Idle: the long steady stretch while the loco stands (4-181 s).
@@ -67,6 +68,8 @@ CUTS = [
     (ELECTRIC, 1.6, 3.7, "Loop_Electric_Fan", "Train", "loop", -3.0),         # the steady inverter tone
     (ELECTRIC, 9.0, 12.0, "Loop_Electric_Whine", "Train", "loop", 0.0),       # slowly rising whine
     (ELECTRIC, 4.2, 7.0, "Loop_Electric_Motor", "Train", "loop", 0.0),        # hardest pull
+    # Curve squeal: the 4.5 kHz flange squeal is steadiest at 54.8-58.3 s (strong, pitch within 0.3 %).
+    (SCREECH, 54.8, 58.4, "Loop_Squeal", "Train", "loop", 0.0),
 ]
 
 # Speed ramps: name -> (rate at start, rate at end, curve power, fade-in s, fade-out s).
@@ -84,6 +87,7 @@ TREAT = {
     "Loop_Electric_Fan": "flatten",
     "Loop_Electric_Whine": "pingpong",
     "Loop_Electric_Motor": "pingpong",
+    "Loop_Squeal": "flatten",
 }
 FADE_IN = {"Sfx_Electric_Start_01": 0.3}
 
@@ -91,7 +95,7 @@ FADE_IN = {"Sfx_Electric_Start_01": 0.3}
 FADE_OUT = {"Sfx_AirRelease_02": 1.0, "Sfx_Electric_Start_01": 0.4, "Sfx_Electric_Stop_01": 0.6}
 
 # Optional high-pass (Hz) before levelling.
-HIGHPASS = {"Loop_BrakeSqueal": 700.0}
+HIGHPASS = {"Loop_BrakeSqueal": 700.0, "Loop_Squeal": 900.0}
 
 LOOP_XFADE = {"Loop_Bell": 0.02}
 
@@ -110,7 +114,7 @@ def ramp_speed(x, r0, r1, power):
     return np.interp(idx, np.arange(n), x)
 
 
-def flatten(x, win_s=0.25):
+def flatten(x, win_s=0.5):
     """Divides by a smoothed RMS envelope so the level stays even."""
     n = max(1, int(win_s * dsp.SR))
     env = np.sqrt(np.convolve(x * x, np.ones(n) / n, mode="same")) + 1e-6

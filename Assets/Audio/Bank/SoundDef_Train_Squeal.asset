@@ -13,7 +13,8 @@ MonoBehaviour:
   m_Name: SoundDef_Train_Squeal
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Squeal
-  clips: []
+  clips:
+  - {fileID: 8300000, guid: 3b8ef00b2624c7c4795c5e41cc7c4520, type: 3}
   volume: 0.5
   volumeJitter: 0
   pitch: 1
