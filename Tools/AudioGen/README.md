@@ -71,6 +71,8 @@ the bank points at the stand-ins again.
 | `Loop_Diesel_Heavy` | diesel-locomotive-engine 0.3-5.6 s (before the turbo whine rises) |
 | `Loop_Bell` | diesel-locomotive-e-bell-loop, whole file |
 | `Sfx_Horn_Diesel_01`, `_02` | diesel-engine-train-approaching 3.93-6.72 s (one blast), 3.93-9.62 s (two blasts) |
+| `Loop_Rumble` | train-running-sound 0.2-7.6 s (wheels with joint clicks) |
+| `Loop_BrakeSqueal` | train-stopping 1.5-10.0 s, high-passed at 700 Hz (squeal only; the rumble loop plays under it) |
 
 Engine start and stop (`Sfx_Diesel_Start_01`, `Sfx_Diesel_Stop_01`) are still stand-ins: none of the recordings
 has a cranking start or a shutdown.

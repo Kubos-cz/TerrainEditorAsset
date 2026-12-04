@@ -29,6 +29,8 @@ IDLE_DEPART = "freesound_community-diesel-loco-idling-and-departing-16335.mp3"
 APPROACH = "arunangshubanerjee-diesel-engine-train-approaching-realistic-railway-sound-effect-359194.mp3"
 ENGINE = "spinopel-diesel-locomotive-engine-559428.mp3"
 BELL = "caboose_canine-diesel-locomotive-e-bell-loop-495064.mp3"
+RUNNING = "freesound_gamestudio-train-running-sound-384968.mp3"
+STOPPING = "spinopel-train-stopping-381855.mp3"
 
 CUTS = [
     # Idle: the long steady stretch while the loco stands (4-181 s).
@@ -42,7 +44,15 @@ CUTS = [
     # Horn: one blast, and the two-blast call.
     (APPROACH, 3.93, 6.72, "Sfx_Horn_Diesel_01", "Train", "oneshot", 0.0),
     (APPROACH, 3.93, 9.62, "Sfx_Horn_Diesel_02", "Train", "oneshot", 0.0),
+    # Rumble: wheels on rails with their joint clicks, the whole recording minus its edges.
+    (RUNNING, 0.2, 7.6, "Loop_Rumble", "Train", "loop", 0.0),
+    # Brake squeal: the steady 6 kHz squeal while the train slows (from 1.1 s), with the low rumble filtered out
+    # because the rumble loop already plays under it.
+    (STOPPING, 1.5, 10.0, "Loop_BrakeSqueal", "Train", "loop", 0.0),
 ]
+
+# Optional high-pass (Hz) before levelling.
+HIGHPASS = {"Loop_BrakeSqueal": 700.0}
 
 LOOP_XFADE = {"Loop_Bell": 0.02}
 
@@ -71,6 +81,8 @@ def main(scratch=None):
         x = cache[src]
         x = x[int(a * dsp.SR): None if b is None else int(b * dsp.SR)].astype(np.float64)
         x = x - np.mean(x)
+        if name in HIGHPASS:
+            x = dsp.highpass(x, HIGHPASS[name])
         x = dsp.normalize_rms(x, dsp.LEVELS[kind] + gain)
         if name.startswith("Loop_"):
             x = dsp.loop_crossfade(x, LOOP_XFADE.get(name, 0.3))

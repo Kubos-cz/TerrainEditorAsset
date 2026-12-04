@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Rumble
   clips:
-  - {fileID: 8300000, guid: bf4114bae2a6f5d4ea7b19aad2213f47, type: 3}
+  - {fileID: 8300000, guid: c4e323b60f1d09c40a9e09888000c40a, type: 3}
   volume: 0.8
   volumeJitter: 0
   pitch: 1

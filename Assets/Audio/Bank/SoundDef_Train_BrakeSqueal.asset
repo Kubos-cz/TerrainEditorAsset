@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.BrakeSqueal
   clips:
-  - {fileID: 8300000, guid: 6d172bc44d8a55e4ba5b16568d9bba01, type: 3}
+  - {fileID: 8300000, guid: 672a53f4c0635a048850aec867138e4c, type: 3}
   volume: 0.6
   volumeJitter: 0
   pitch: 1
