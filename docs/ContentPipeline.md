@@ -85,15 +85,15 @@ Rules of thumb: if it needs more than about 4 colours placed exactly, use A. If 
 ### 3.1 Decide (write it in the thread's first reply)
 
 - Name and real-world type it is *like* (e.g. "a European four-axle electric, like a Vectron"). It must be an original model in that style, not a copy of a specific livery or brand: invent the livery and the road name.
-- Traction: Diesel, or Electric. An electric engine only runs on electrified track (RailSystem.md §6.8) and gets a pantograph (§3.1).
+- Traction: Diesel, Electric or Steam. An electric engine only runs on electrified track (RailSystem.md §6.8) and gets a pantograph (§3.1). Steam drives like a diesel; its sounds come from the Steam profile (chuffs fired at a rate that follows the speed, SoundSystem.md §5.2).
 - Dimensions in texels, inside these limits:
 
 | Limit | Value | Why |
 |---|---|---|
 | Width | at most 10 (x -5..4) | the track spacing and the tunnel opening (12 wide) |
 | Height | top voxel at most y 19 above the face; a pantograph may touch y 20 | the contact wire is at y 20, the portal's arch crown at y 22 (TrackBuilding.md §2.4, §2.7) |
-| Length | 34 body + couplers = 36 coupler to coupler is the standard. Other lengths are allowed in whole texels; `RollingStock.length` is coupler face to coupler face. | train spacing |
-| Wheels | on the rails at x = -3 and x = 2, wheel tops below y 5, rail tops at y 3 | they must sit on the rails |
+| Length | 34 body + couplers = 36 coupler to coupler is the standard. Other lengths are allowed in whole texels; `RollingStock.length` is coupler face to coupler face. Set `Texels` and `BogieSpacing` on the engine's `EngineSpec` (the Mogul: 48 texels, bogie points 2 tiles apart). A longer vehicle sits further off the rails on the tightest curve (the Mogul's drivers about 3 texels inside it). | train spacing |
+| Wheels | on the rails at x = -3 and x = 2, wheel tops below y 5, rail tops at y 3. A steam engine's drivers may be larger (the Mogul's are 7 across, y 3..9) with the rods outside them | they must sit on the rails |
 | Pantograph (electric) | raised: the collector's top voxel is y 19, so its top face is on the contact wire's underside; at most 8 wide (the portal's arch) | `Pantograph` in `VoxelSampleEngines.Classics.cs` |
 | Couplers | 2 × 1 at y 4, x -1..0, one texel past each end | so neighbours' couplers touch |
 | Trucks | drawn where they look right (the diesel's at z = ±11); the bogie points the train runs on are `±bogieSpacing / 2` (1 tile apart for the samples) | on the tightest curve (radius 2.5) the trucks drift about a texel off the rails; check it |
@@ -103,7 +103,7 @@ Rules of thumb: if it needs more than about 4 colours placed exactly, use A. If 
 ### 3.2 Build
 
 1. Add a `Build<Name>(VoxelModel m)` method in `Editor/Placement/VoxelSampleEngines.Classics.cs` (or a new partial file). Take trucks, couplers, steps and shared ramps from `VoxelVehicleParts`.
-2. Add one entry to `VoxelSampleEngines.Specs`: prefab name `Engine_<Traction>_<Name>`, palette `VoxelPalette_Engine<Traction><Name>`, display name, builder, mass, power, traction and a fallback colour. The shared `Save` adds the `TrainController` (settings copied from the placeholder) and the `RollingStock`.
+2. Add one entry to `VoxelSampleEngines.Specs`: prefab name `Engine_<Traction>_<Name>`, palette `VoxelPalette_Engine<Traction><Name>`, display name, builder, mass, power, traction and a fallback colour (and `Texels` and `BogieSpacing` if it is not the standard 36 texels on bogie points 1 tile apart). The shared `Save` adds the `TrainController` (settings copied from the placeholder) and the `RollingStock`.
 3. Add its icon to `Tools/ArtGen/vehicle_icons.py` (`Icon_Engine_<Traction>_<Name>.png`, §6.2). It is the engine's button in the Engines tool.
 4. Run *Tools > Voxel Terrain > Create Sample Engines* (it also adds the engines to the World's `RollingStockCatalog`), then *Render Rolling Stock Images*.
 
@@ -234,6 +234,7 @@ Update this table when content is added.
 | Train_Engine | Engine (placeholder) | B | hand-made prefab, settings source | keep: the diesel copies its settings |
 | Engine_Diesel_BNSF | Engine | A | `VoxelSampleEngines` (*Create Sample Engines*) | 10 × 15 × 34 texels, about 2,150 quads |
 | Engine_Diesel_RS1, Engine_Diesel_E9, Engine_Electric_E60 | Engine | A | `VoxelSampleEngines.Classics.cs` (same menu) | RS-1, E9 and E60 styles in invented liveries; 1,950-2,400 quads; the E60 needs wires |
+| Engine_Steam_Mogul | Engine (steam) | A | `VoxelSampleEngines.Steam.cs` (same menu) | 2-6-0 Mogul style with its tender built in, invented green and black livery with brass; 10 × 19 × 46 texels + couplers (48 = 3 tiles), bogie points 2 tiles apart; about 3,650 quads (over the 3,000 guide, as it is a third longer); sounds: `Profile_Steam` |
 | Wagon_Flatbed | Wagon | A | `VoxelSampleRollingStock` (*Create Sample Rolling Stock*) | General, 80 t |
 | Wagon_Hopper, Wagon_Coach, Wagon_DomeCoach, Wagon_Tank | Wagon | A | `VoxelSampleRollingStock.Cars.cs` (same menu) | Coal 100 t; Passengers 6 t and 7 t; Liquid 100 t; 2,000-2,600 quads |
 | Icon_Engine_*, Icon_Wagon_* | Icons | | `Tools/ArtGen/vehicle_icons.py` | wagon icons aren't shown anywhere yet (the train window uses side images) |

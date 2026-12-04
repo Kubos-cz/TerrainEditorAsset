@@ -181,7 +181,7 @@ For placed things, `PlacementAudio` asks for the most specific id that exists:
 
 and the same for `Remove.*`. Decorations could go one finer by material later (`Place.Decoration` covers trees, bushes, rocks for now; a rock-specific `Place.Rock` is just a new spec line and WAV).
 
-For vehicles, `RollingStock` gets one new optional field, `VehicleSoundProfile soundProfile`. When it's empty, `TrainAudio` uses the bank's default profile for the vehicle's `kind` and `traction` (`Profile_Diesel`, `Profile_Electric`, `Profile_Wagon`). So a new diesel needs nothing; a new engine with its own voice gets a profile line in the spec table.
+For vehicles, `RollingStock` gets one new optional field, `VehicleSoundProfile soundProfile`. When it's empty, `TrainAudio` uses the bank's default profile for the vehicle's `kind` and `traction` (`Profile_Diesel`, `Profile_Electric`, `Profile_Steam`, `Profile_Wagon`). So a new diesel needs nothing; a new engine with its own voice gets a profile line in the spec table.
 
 For a future **building** with its own working sound (a factory hum, a mill), the prefab gets a small `SoundEmitter` component (`loopId`, `oneShotIds`, interval) that starts a loop with `GameSound.StartLoop` while placed. For a future **road vehicle**, `VehicleSoundProfile` is reused through an interface (§5.6).
 
@@ -249,6 +249,7 @@ Each frame:
 - `load01`: 1 while accelerating hard, ~0.4 holding speed on the flat, 0 coasting or braking (the controller's `CoastShare` state reads as negative accel without braking). When the rail system later uses mass and power (RailUI.md: "don't affect driving yet"), `load01` also scales with `TotalMass / Power`, through one function so nothing else changes.
 - **Diesel:** a **notch** 0-8 from `max(load01, speed01 × 0.6)`, rounded; the rpm target follows the notch with a slow rise (0.8 s) and a quicker fall, which gives the stepped revving of a real diesel. Idle, mid and heavy loops crossfade by rpm; pitch 0.85-1.25 across each loop's range.
 - **Electric:** no notches; whine pitch rises with `speed01`, traction hum volume with `load01`, fan hum always on while running.
+- **Steam** (2026-12-05): a steady hiss (`Train.Steam.Idle`, full while standing, lower once moving), a steady running wash (`Train.Steam.Running`, louder and a little higher with speed), and the exhaust beat as one-shots: `Train.Steam.Chuff` fired `chuffsAtFullSpeed × speed01` times a second (8.7 at top speed: 4 per turn of the 7-texel drivers at 3 tiles/s), the first one as soon as it moves, strength 0.3 + 0.7 × `load01` (soft when drifting, sharp when pulling). Start and stop are hiss swells.
 - `EngineRunning` false → loops fade out after `shutDown`; true → `startUp` then idle.
 - `State` `NoPower` (electric off-wire): whine fades, contactor clunk.
 

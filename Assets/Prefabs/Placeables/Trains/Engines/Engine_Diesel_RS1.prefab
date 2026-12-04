@@ -53,6 +53,7 @@ MonoBehaviour:
   emptyMass: 110
   power: 750
   traction: 0
+  soundProfile: {fileID: 0}
   icon: {fileID: 21300000, guid: 907707a90888ce144aec90c08f1307f4, type: 3}
   cargoType: 
   capacity: 0

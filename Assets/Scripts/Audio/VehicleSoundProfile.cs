@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace TerrainEditor
 {
-    public enum EngineSoundModel { None, Diesel, Electric }
+    public enum EngineSoundModel { None, Diesel, Electric, Steam }
 
     /// <summary>
     /// The sound ids of a kind of vehicle: engine loops, start and stop, horn, bell, wheels and brakes. Written by
@@ -11,7 +11,7 @@ namespace TerrainEditor
     public class VehicleSoundProfile : ScriptableObject
     {
         public EngineSoundModel model;
-        [Tooltip("Diesel: idle, mid, heavy loops. Electric: fan, whine, motor in the same slots.")]
+        [Tooltip("Diesel: idle, mid, heavy loops. Electric: fan, whine, motor in the same slots. Steam: hiss, running, none.")]
         public string idle, mid, heavy;
         public string startUp, shutDown;
         [Tooltip("Kept for later: no horn is played for now.")]
@@ -28,6 +28,10 @@ namespace TerrainEditor
         public float pitchLow = 0.85f, pitchHigh = 1.25f;
         [Tooltip("Seconds the engine loops take to fade in after the start-up sound begins.")]
         public float startFade = 0.5f;
+        [Tooltip("Steam: the exhaust beat, played once per chuff.")]
+        public string chuff;
+        [Tooltip("Steam: chuffs per second at the train's top speed (4 per driver turn).")]
+        public float chuffsAtFullSpeed = 8.7f;
     }
 
     /// <summary>Finds the sound profile of a vehicle (docs/SoundSystemImplementation.md section 6, task 2).</summary>
@@ -53,7 +57,7 @@ namespace TerrainEditor
             {
                 foreach (string us in USEngines)
                     if (name.StartsWith(us)) return Find(bank, "DieselUS");
-                return Find(bank, v.traction == TractionKind.Electric ? "Electric" : "Diesel");
+                return Find(bank, v.traction == TractionKind.Electric ? "Electric" : v.traction == TractionKind.Steam ? "Steam" : "Diesel");
             }
             return Find(bank, v.cargoType == "Passengers" ? "Coach" : "Wagon");
         }

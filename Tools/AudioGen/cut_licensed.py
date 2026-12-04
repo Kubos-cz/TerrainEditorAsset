@@ -34,6 +34,7 @@ STOPPING = "spinopel-train-stopping-381855.mp3"
 AIR = "freesound_community-air-or-steam-pressure-release-29600.mp3"
 ELECTRIC = "freesound_community-electric-train-27377.mp3"
 SCREECH = "freesound_community-train-horn-and-wheel-screeches-26626.mp3"
+STEAM = "freesound_community-steam-train-sound-effect-71076.mp3"
 
 CUTS = [
     # Idle: the long steady stretch while the loco stands (4-181 s).
@@ -73,12 +74,31 @@ CUTS = [
     (ELECTRIC, 4.2, 7.5, "Loop_Electric_Motor", "Train", "loop", 0.0),        # hardest pull
     # Curve squeal: the 4.5 kHz flange squeal is steadiest at 54.8-58.3 s (strong, pitch within 0.3 %).
     (SCREECH, 54.8, 58.4, "Loop_Squeal", "Train", "loop", 0.0),
+
+    # Steam: a 37 s pass-by at a steady speed, closest at 13-17 s. It chuffs 4 times per wheel turn, one turn every
+    # 0.61 s (6.6 chuffs a second), the first beat of each turn about 6 dB stronger; no whistle, start or stop.
+    # Chuffs: the four beats of the turn at 14.265 s, each from its onset (the quiet dip before it) to the next
+    # one. The game fires them at a rate that follows the speed (EngineSoundDriver), so they are one-shots.
+    (STEAM, 14.265, 14.430, "Sfx_Steam_Chuff_01", "Train", "oneshot", 0.0),
+    (STEAM, 14.430, 14.580, "Sfx_Steam_Chuff_02", "Train", "oneshot", -2.0),
+    (STEAM, 14.580, 14.745, "Sfx_Steam_Chuff_03", "Train", "oneshot", -2.0),
+    (STEAM, 14.745, 14.890, "Sfx_Steam_Chuff_04", "Train", "oneshot", -2.0),
+    # Steady loops, as spectral freezes so the chuffs and the pass-by swell don't pulse in them: the hiss (above
+    # 1.5 kHz) of a standing engine, and the full-band wash of the engine running under the chuffs.
+    (STEAM, 13.0, 17.0, "Loop_Steam_Idle", "Train", "loop", -6.0),
+    (STEAM, 11.0, 19.0, "Loop_Steam_Running", "Train", "loop", -3.0),
+    # Start and stop: the recording has neither, so both are made from the hiss freeze by ramping its speed:
+    # a swell rising in pitch as the cylinder cocks open, and a falling sigh as the steam is shut off.
+    (STEAM, 13.0, 17.0, "Sfx_Steam_Start_01", "Train", "oneshot", -2.0),
+    (STEAM, 13.0, 17.0, "Sfx_Steam_Stop_01", "Train", "oneshot", -2.0),
 ]
 
 # Speed ramps: name -> (rate at start, rate at end, curve power, fade-in s, fade-out s).
 RAMPS = {
     "Sfx_Diesel_Start_01": (0.35, 1.0, 0.5, 0.6, 0.25),
     "Sfx_Diesel_Stop_01": (1.0, 0.3, 1.6, 0.02, 1.2),
+    "Sfx_Steam_Start_01": (0.6, 1.0, 0.6, 1.2, 0.5),
+    "Sfx_Steam_Stop_01": (1.0, 0.55, 1.2, 0.05, 1.6),
 }
 
 # Special treatment before levelling:
@@ -91,6 +111,10 @@ TREAT = {
     "Loop_Electric_Whine": "freeze",
     "Loop_Electric_Motor": "freeze",
     "Loop_Squeal": "flatten",
+    "Loop_Steam_Idle": "freeze",
+    "Loop_Steam_Running": "freeze",
+    "Sfx_Steam_Start_01": "freeze",
+    "Sfx_Steam_Stop_01": "freeze",
 }
 
 # Pitch glides to take out: name -> (Hz at cut start, Hz at cut end) of a tracked line; the cut is resampled so
@@ -98,13 +122,19 @@ TREAT = {
 GLIDES = {"Loop_Electric_Whine": (654.0, 872.0)}
 LOWPASS = {}
 FREEZE_SECONDS = 6.0
+# Freeze lengths other than FREEZE_SECONDS (the steam start and stop are short one-shots).
+FREEZE_LEN = {"Sfx_Steam_Start_01": 2.2, "Sfx_Steam_Stop_01": 2.6}
 FADE_IN = {"Sfx_Electric_Start_01": 0.3}
 
 # One-shot fade-out (s) where a cut ends mid-sound; default 0.12.
 FADE_OUT = {"Sfx_AirRelease_02": 1.0, "Sfx_Electric_Start_01": 0.4, "Sfx_Electric_Stop_01": 0.6}
 
 # Optional high-pass (Hz) before levelling.
-HIGHPASS = {"Loop_BrakeSqueal": 700.0, "Loop_Squeal": 900.0}
+HIGHPASS = {"Loop_BrakeSqueal": 700.0, "Loop_Squeal": 900.0, "Loop_Steam_Idle": 1500.0,
+            "Sfx_Steam_Start_01": 1200.0, "Sfx_Steam_Stop_01": 1200.0}
+# Chuff slices end where the next beat begins: fade their last part so they end as a puff, not a cut.
+FADE_OUT.update({f"Sfx_Steam_Chuff_{i:02}": 0.07 for i in range(1, 5)})
+FADE_IN.update({f"Sfx_Steam_Chuff_{i:02}": 0.004 for i in range(1, 5)})
 
 LOOP_XFADE = {"Loop_Bell": 0.02}
 
@@ -212,7 +242,7 @@ def main(scratch=None):
         if treat == "detrend":
             x = detrend(x)
         elif treat == "freeze":
-            x = freeze(x, FREEZE_SECONDS)
+            x = freeze(x, FREEZE_LEN.get(name, FREEZE_SECONDS))
         if treat == "reverse":
             x = x[::-1].copy()
         elif treat == "pingpong":

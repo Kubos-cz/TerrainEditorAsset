@@ -15,3 +15,4 @@ stand-in of the same name. They are listed below because a shipped build contain
 | Sfx_AirRelease_01, _02 (Licensed) | https://pixabay.com/sound-effects/air-or-steam-pressure-release-29600/ | freesound_community | Pixabay Content License |
 | Loop_Electric_Fan, _Whine, _Motor, Sfx_Electric_Start_01, _Stop_01 (Licensed) | https://pixabay.com/sound-effects/electric-train-27377/ | freesound_community | Pixabay Content License |
 | Loop_Squeal (Licensed) | https://pixabay.com/sound-effects/train-horn-and-wheel-screeches-26626/ | freesound_community | Pixabay Content License |
+| Sfx_Steam_Chuff_01-04, Loop_Steam_Idle, Loop_Steam_Running, Sfx_Steam_Start_01, Sfx_Steam_Stop_01 (Licensed) | https://pixabay.com/sound-effects/steam-train-sound-effect-71076/ | freesound_community | Pixabay Content License |

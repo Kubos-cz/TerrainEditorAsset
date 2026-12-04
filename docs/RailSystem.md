@@ -184,6 +184,7 @@ Drawn in Play mode, or always with **Draw In Editor** ticked: segment centreline
 | `Engine_Diesel_RS1` | RS-1 style four-axle road switcher, green and cream | 110 t, 750 kW |
 | `Engine_Diesel_E9` | E9 style streamliner with a bulldog nose, stainless, navy and red | 142 t, 1790 kW |
 | `Engine_Electric_E60` | E60 style double-ended electric, rear pantograph raised to the wire | 176 t, 4400 kW, electric |
+| `Engine_Steam_Mogul` | 2-6-0 Mogul style steam engine with its tender built in, deep green and black with brass bands, domes and bell; 48 texels (3 tiles) coupler to coupler, bogie points 2 tiles apart (2026-12-05) | 90 t, 1000 kW, steam |
 | `Wagon_Hopper` | ribbed open hopper, three bays, heaped coal | 28 t, Coal 100 t |
 | `Wagon_Coach`, `Wagon_DomeCoach` | 1950s style fluted streamliner cars matching the E9 | 55 / 62 t, Passengers 6 / 7 t |
 | `Wagon_Tank` | modern white tank car with a manway, walkway and ladders | 33 t, Liquid 100 t |
@@ -192,6 +193,8 @@ Drawn in Play mode, or always with **Draw In Editor** ticked: segment centreline
 ![Passenger trains](screenshots/trains_passenger.png)
 ![The E60 under the wires](screenshots/trains_e60_wires.png)
 ![RTS distance](screenshots/trains_rts.png)
+![The Mogul next to the BNSF diesel](screenshots/steam_mogul_side.png)
+![The Mogul on the tightest curve](screenshots/steam_mogul_curve.png)
 ![Train window with every wagon](screenshots/trains_window.png)
 
 ### 6.2 Vehicles and cars
@@ -268,7 +271,7 @@ Each vehicle sits midway between its two bogies, its A end towards its A bogie, 
 
 ### 6.8 Electric traction
 
-`RollingStock.traction` (`Diesel`, `Electric`; saved as numbers) matters on engines. A train with an electric engine (`NeedsWires`):
+`RollingStock.traction` (`Diesel`, `Electric`, `Steam`; saved as numbers) matters on engines. Steam drives like a diesel and differs only in its sounds. A train with an electric engine (`NeedsWires`):
 
 - **Plans and drives as if unwired track weren't there.** `RailNetwork.Advance`, `TryDistanceTo` and `TryDistanceToEnd` take a `wiredOnly` flag, which treats a step onto a segment without wires as an open end. So it stops or turns back where the wires end, and a stop beyond them is "Can't reach next stop". Its cars may stand on plain track.
 - **Loses power** when either engine bogie has no wires over it (state `NoPower`, red "!", "No power"). It coasts at half its braking rate, wires or not, never past the end margin, and waits. When both bogies are under wires again it plans and drives on.

@@ -52,6 +52,7 @@ MonoBehaviour:
   emptyMass: 62
   power: 0
   traction: 0
+  soundProfile: {fileID: 0}
   icon: {fileID: 21300000, guid: f557b79cad6825f4a84681d93ded5ff6, type: 3}
   cargoType: Passengers
   capacity: 7

@@ -52,6 +52,7 @@ MonoBehaviour:
   emptyMass: 30
   power: 0
   traction: 0
+  soundProfile: {fileID: 0}
   icon: {fileID: 21300000, guid: 60c58df40c500a54494b81feb713316b, type: 3}
   cargoType: General
   capacity: 80

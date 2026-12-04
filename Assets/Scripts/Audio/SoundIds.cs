@@ -42,6 +42,8 @@ namespace TerrainEditor
         public const string TrainBrakeSqueal = "Train.BrakeSqueal", TrainAirRelease = "Train.AirRelease", TrainBrakeRelease = "Train.BrakeRelease";
         public const string TrainBell = "Train.Bell", TrainDoors = "Train.Doors";
         public const string HornDiesel = "Train.Horn.Diesel", HornElectric = "Train.Horn.Electric";
+        public const string SteamIdle = "Train.Steam.Idle", SteamRunning = "Train.Steam.Running", SteamChuff = "Train.Steam.Chuff";
+        public const string SteamStart = "Train.Steam.Start", SteamStop = "Train.Steam.Stop";
 
         // P4: crashes
         public const string CrashImpact = "Crash.Impact", CrashCrush = "Crash.Crush", CrashDerail = "Crash.Derail";

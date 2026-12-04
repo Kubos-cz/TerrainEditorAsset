@@ -14,7 +14,9 @@ namespace TerrainEditor
     /// <summary>
     /// Turns speed and load into engine loops (docs/SoundSystem.md section 5.6). Diesel: notches that step up and
     /// down with a lag, three loops crossfaded by rpm. Electric: fan, whine (pitched by speed) and motor (by load).
-    /// Works without a manager too (it then only computes the values, for tests).
+    /// Steam: a hiss while standing, a running wash with speed, and a chuff one-shot fired at a rate that follows the
+    /// speed (4 per driver turn), louder under load. Works without a manager too (it then only computes the values,
+    /// for tests).
     /// </summary>
     public sealed class EngineSoundDriver
     {
@@ -29,6 +31,7 @@ namespace TerrainEditor
         private bool wasRunning, started, stopped;
         private float runFade;
         private float notchTimer;
+        private float chuffPhase;
 
         public float Rpm01 { get; private set; }
         public int Notch { get; private set; }
@@ -36,6 +39,11 @@ namespace TerrainEditor
         public float Pitch(int layer) => pitch[layer];
         public VehicleSoundProfile Profile => profile;
         public LoopHandle Loop(int layer) => loops[layer];
+        /// <summary>Steam: chuffs fired so far, and the strength (0..1) of the last one.</summary>
+        public int Chuffs { get; private set; }
+        public float LastChuff { get; private set; }
+        /// <summary>Steam: chuffs per second now.</summary>
+        public float ChuffRate { get; private set; }
 
         public EngineSoundDriver(VehicleSoundProfile profile, Object owner, Transform follow)
         {
@@ -58,6 +66,7 @@ namespace TerrainEditor
             runFade = Mathf.MoveTowards(runFade, running ? 1f : 0f, dt / (running ? Mathf.Max(0.05f, profile.startFade) : 0.5f));
 
             if (profile.model == EngineSoundModel.Diesel) UpdateDiesel(speed01, running ? load01 : 0f, dt);
+            else if (profile.model == EngineSoundModel.Steam) UpdateSteam(speed01, running ? load01 : 0f, dt);
             else UpdateElectric(speed01, load01);
 
             for (int i = 0; i < Layers; i++) volume[i] *= runFade;
@@ -108,6 +117,28 @@ namespace TerrainEditor
             pitch[1] = 0.6f + 1.2f * speed01;
             volume[2] = load01;
             pitch[2] = 0.8f + 0.4f * speed01;
+        }
+
+        private void UpdateSteam(float speed01, float load01, float dt)
+        {
+            Rpm01 = speed01;
+            // Hiss: full while standing, under the chuffs once moving. Running wash: rises with speed.
+            volume[0] = Mathf.Lerp(0.8f, 0.35f, Mathf.Clamp01(speed01 / 0.3f));
+            pitch[0] = 1f;
+            volume[1] = speed01 < 0.01f ? 0f : 0.15f + 0.6f * speed01;
+            pitch[1] = 0.85f + 0.3f * speed01;
+            volume[2] = 0f;
+
+            // Chuffs: one per quarter turn of the drivers. With steam shut off (no load) they fall to a soft puff.
+            ChuffRate = runFade > 0.5f ? Mathf.Max(0f, profile.chuffsAtFullSpeed) * speed01 : 0f;
+            if (ChuffRate <= 0.05f) { chuffPhase = 1f; return; } // the first chuff comes as soon as it moves
+            chuffPhase += ChuffRate * dt;
+            if (chuffPhase < 1f) return;
+            chuffPhase -= Mathf.Floor(chuffPhase);
+            Chuffs++;
+            LastChuff = (0.3f + 0.7f * load01) * runFade;
+            if (follow != null && !string.IsNullOrEmpty(profile.chuff))
+                GameSound.Play(profile.chuff, follow.position, LastChuff, owner);
         }
 
         private void StartLoops()

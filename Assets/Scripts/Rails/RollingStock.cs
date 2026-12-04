@@ -7,7 +7,7 @@ namespace TerrainEditor
 
     /// <summary>How an engine is powered. An electric one only runs on electrified track. Saved as numbers: add new
     /// ones at the end.</summary>
-    public enum TractionKind { Diesel, Electric }
+    public enum TractionKind { Diesel, Electric, Steam }
 
     /// <summary>
     /// The data of one rail vehicle, on the root of every engine and wagon prefab. The root sits on the track

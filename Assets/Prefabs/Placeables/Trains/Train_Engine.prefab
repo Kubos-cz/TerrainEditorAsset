@@ -72,9 +72,11 @@ MonoBehaviour:
   emptyMass: 195
   power: 3300
   traction: 0
+  soundProfile: {fileID: 0}
   icon: {fileID: 0}
   cargoType: 
   capacity: 0
+  voxelGrid: {fileID: 0}
   sideImage: {fileID: 21300000, guid: 4e1a22b7f2848f84bb489fb60f9dff77, type: 3}
 --- !u!1 &2001
 GameObject:

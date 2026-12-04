@@ -30,6 +30,8 @@ COAL, COAL_L = c("#1c1c21"), c("#565968")
 WHITE, WHITE_L, WHITE_D = c("#dcdeda"), c("#f3f3ee"), c("#babdbd")
 BOXCAR, BOXCAR_D = c("#7a3423"), c("#5a251a")
 WOOD = c("#79553a")
+LOCO, LOCO_L, LOCO_D = c("#1d5538"), c("#2f744e"), c("#123b27")
+BRASS = c("#c89e44")
 
 
 class Icon:
@@ -226,12 +228,45 @@ def tank():
     i.trucks(16)
     return i
 
+def steam_mogul():
+    i = Icon()
+    i.rect(1, 9, 7, 15, LOCO)                         # tender
+    i.rect(1, 9, 7, 9, BLACK)
+    i.rect(1, 14, 7, 14, BRASS)
+    i.rect(3, 8, 7, 8, COAL_L)                        # coal
+    i.rect(8, 5, 11, 13, LOCO)                        # cab
+    i.rect(7, 4, 12, 4, BLACK)
+    i.rect(9, 6, 10, 8, GLASS)
+    i.rect(12, 8, 18, 12, LOCO)                       # boiler
+    i.rect(12, 8, 18, 8, LOCO_L)
+    for x in (13, 16):
+        i.rect(x, 8, x, 12, BRASS)
+    i.rect(19, 8, 21, 12, BLACK_L)                    # smokebox
+    i.rect(19, 5, 20, 7, BLACK)                       # stack
+    i.rect(18, 4, 21, 4, BLACK)
+    i.dot(14, 7, BRASS)                               # domes
+    i.dot(17, 7, BRASS)
+    i.dot(21, 7, LAMP)                                # headlight
+    i.rect(8, 13, 22, 13, BLACK)                      # running board
+    for x0 in (9, 13, 17):                            # big drivers, rounded
+        i.rect(x0, 14, x0 + 3, 17, WHEEL)
+        i.rect(x0 + 1, 15, x0 + 2, 16, BLACK)
+        for x, y in ((x0, 14), (x0 + 3, 14), (x0, 17), (x0 + 3, 17)):
+            i.px.pop((x, y), None)
+    i.rect(21, 16, 22, 17, WHEEL)                     # pony truck
+    i.rect(22, 14, 22, 15, BLACK)                     # pilot
+    i.rect(1, 16, 7, 16, BLACK_L)                     # tender trucks
+    for x in (1, 6):
+        i.rect(x, 17, x + 1, 17, WHEEL)
+    return i
+
 
 ICONS = {
     "Engine_Diesel_BNSF": diesel_bnsf,
     "Engine_Diesel_RS1": diesel_rs1,
     "Engine_Diesel_E9": diesel_e9,
     "Engine_Electric_E60": electric_e60,
+    "Engine_Steam_Mogul": steam_mogul,
     "Wagon_Flatbed": flatbed,
     "Wagon_Hopper": hopper,
     "Wagon_Coach": coach,

@@ -41,11 +41,15 @@ namespace TerrainEditor
             public float Mass, Power;
             public TractionKind Traction;
             public Color Fallback;
+            /// <summary>Coupler face to coupler face in texels, and the bogie points' spacing in tiles.</summary>
+            public int Texels = 36;
+            public float BogieSpacing = 1f;
         }
 
         public const string RoadSwitcherPath = Folder + "/Engine_Diesel_RS1.prefab";
         public const string StreamlinerPath = Folder + "/Engine_Diesel_E9.prefab";
         public const string ElectricPath = Folder + "/Engine_Electric_E60.prefab";
+        public const string SteamPath = Folder + "/Engine_Steam_Mogul.prefab";
 
         /// <summary>The engines, in the order of the Engines tool's buttons (the first is the default).</summary>
         private static EngineSpec[] Specs => new[]
@@ -59,6 +63,9 @@ namespace TerrainEditor
             new EngineSpec { Name = "Engine_Electric_E60", Palette = "VoxelPalette_EngineElectricE60", DisplayName = "E60 Electric",
                 Build = BuildElectric, Mass = 176f, Power = 4400f, Traction = TractionKind.Electric,
                 Fallback = new Color(0.7f, 0.73f, 0.76f) },
+            new EngineSpec { Name = "Engine_Steam_Mogul", Palette = "VoxelPalette_EngineSteamMogul", DisplayName = "Mogul Steam",
+                Build = BuildMogul, Mass = 90f, Power = 1000f, Traction = TractionKind.Steam,
+                Texels = MogulTexels, BogieSpacing = MogulBogieSpacing, Fallback = new Color(0.11f, 0.33f, 0.22f) },
         };
         internal const float Texel = 1f / VoxelSamplePlaceables.TexelsPerVoxel;
         private const int PaletteWidth = 16;
@@ -115,8 +122,10 @@ namespace TerrainEditor
             var placeholder = AssetDatabase.LoadAssetAtPath<TrainController>(VoxelSampleTrains.EnginePath);
             if (placeholder != null) EditorUtility.CopySerialized(placeholder, controller); // speeds, end margin...
             else Debug.LogWarning($"Voxel Terrain: {VoxelSampleTrains.EnginePath} not found, {spec.Name} keeps the TrainController defaults.");
-            SetStock(root, spec.DisplayName, RollingStockKind.Engine, spec.Mass, power: spec.Power, traction: spec.Traction)
-                .voxelGrid = gridAsset;
+            RollingStock stock = SetStock(root, spec.DisplayName, RollingStockKind.Engine, spec.Mass, power: spec.Power, traction: spec.Traction);
+            stock.voxelGrid = gridAsset;
+            stock.length = spec.Texels * Texel;
+            stock.bogieSpacing = spec.BogieSpacing;
 
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, $"{Folder}/{spec.Name}.prefab");
             Debug.Log($"Voxel Terrain: {spec.Name}: {grid.Voxels.Count} voxels, " +
@@ -125,8 +134,8 @@ namespace TerrainEditor
             return saved != null ? saved.GetComponent<TrainController>() : null;
         }
 
-        /// <summary>Gives a vehicle its <see cref="RollingStock"/> data. All sample vehicles are 36 texels long with
-        /// their couplers, with bogie points 1 tile apart.</summary>
+        /// <summary>Gives a vehicle its <see cref="RollingStock"/> data: 36 texels long with its couplers, with bogie
+        /// points 1 tile apart (the steam engine then sets its own, longer, figures).</summary>
         internal static RollingStock SetStock(GameObject root, string displayName, RollingStockKind kind, float mass,
                                               float power = 0f, string cargoType = "", float capacity = 0f,
                                               TractionKind traction = TractionKind.Diesel)

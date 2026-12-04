@@ -78,6 +78,9 @@ the bank points at the stand-ins again.
 | `Loop_Squeal` | train-horn-and-wheel-screeches 54.8-58.4 s (steady 4.5 kHz flange squeal), high-passed at 900 Hz, loudness evened out |
 | `Loop_Rumble` | train-running-sound 0.2-7.6 s (wheels with joint clicks) |
 | `Loop_BrakeSqueal` | train-stopping 1.5-10.0 s, high-passed at 700 Hz (squeal only; the rumble loop plays under it) |
+| `Sfx_Steam_Chuff_01` to `_04` | steam-train-sound-effect (a 37 s pass-by, 4 chuffs per 0.61 s wheel turn, closest at 13-17 s): the four beats of the turn at 14.265 s, each from its onset to the next (14.265, 14.43, 14.58, 14.745, 14.89 s), fading out over the last 70 ms |
+| `Loop_Steam_Idle`, `Loop_Steam_Running` | same file 13-17 s high-passed at 1.5 kHz, and 11-19 s full band, each as a 6 s spectral freeze (steady, about 0.5 dB of level change) |
+| `Sfx_Steam_Start_01`, `_Stop_01` | the 13-17 s hiss as 2.2 s and 2.6 s freezes, sped up from 60 % with a fade-in (start) and slowed to 55 % with a fade-out (stop); the recording has neither |
 
 Train sounds with no recording yet are silent: their generated stand-ins were removed from `Assets/Audio/Train/`
 (clacks, brake release, doors, electric horn). `train_sounds.py`

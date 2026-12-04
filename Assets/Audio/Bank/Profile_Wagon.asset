@@ -33,3 +33,5 @@ MonoBehaviour:
   pitchLow: 0.85
   pitchHigh: 1.25
   startFade: 0.5
+  chuff: 
+  chuffsAtFullSpeed: 8.7

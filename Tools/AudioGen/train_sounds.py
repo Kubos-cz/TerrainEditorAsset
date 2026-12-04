@@ -1,6 +1,6 @@
 """Train stand-in sounds: python Tools/AudioGen/train_sounds.py <outdir>
 
-Copy the WAVs to Assets/Audio/Train/. Diesel engines, bell and horns are meant to be replaced by CC0 recordings
+Copy the WAVs to Assets/Audio/Train/ (only the ones you changed). Diesel engines, bell and horns are meant to be replaced by CC0 recordings
 (Tools/AudioGen/sources/train/, process_sources.py); the file names stay the same.
 """
 import os
@@ -170,6 +170,35 @@ def horn(freqs, dur=1.2):
     return x
 
 
+def steam_chuff(strength):
+    """One exhaust beat: a puff of broadband noise with a low thump."""
+    k = secs(0.17)
+    puff = dsp.bandpass(dsp.noise(k, rng), 300, 7000) * dsp.attack(k, 0.006) * dsp.exp_decay(k, 0.14)
+    thump = dsp.lowpass(dsp.noise(k, rng), 250) * dsp.exp_decay(k, 0.06) * 0.8
+    return (puff + thump) * strength
+
+
+def steam_hiss(dur=6.5):
+    n = secs(dur)
+    return dsp.loop_crossfade(dsp.highpass(dsp.noise(n, rng), 1800), 0.5)
+
+
+def steam_running(dur=6.5):
+    n = secs(dur)
+    x = dsp.lowpass(dsp.noise(n, rng), 4000) + 0.6 * dsp.lowpass(dsp.brown(n, rng), 300)
+    return dsp.loop_crossfade(x, 0.5)
+
+
+def steam_start():
+    n = secs(2.2)
+    return dsp.highpass(dsp.noise(n, rng), 1500) * np.linspace(0, 1, n) ** 0.7
+
+
+def steam_stop():
+    n = secs(2.6)
+    return dsp.highpass(dsp.noise(n, rng), 1500) * np.linspace(1, 0, n) ** 1.5
+
+
 def main(outdir):
     os.makedirs(outdir, exist_ok=True)
     written = []
@@ -204,6 +233,13 @@ def main(outdir):
     save("Loop_Bell", bell(), "loop")
     save("Sfx_Horn_Diesel_01", horn([311, 370, 415, 494, 554]), "oneshot")
     save("Sfx_Horn_Electric_01", horn([660, 880]), "oneshot")
+    # Steam (made last, so the files above keep their random numbers).
+    for i, strength in enumerate((1.0, 0.8, 0.85, 0.75), 1):
+        save(f"Sfx_Steam_Chuff_{i:02}", steam_chuff(strength), "oneshot")
+    save("Loop_Steam_Idle", steam_hiss(), "loop")
+    save("Loop_Steam_Running", steam_running(), "loop")
+    save("Sfx_Steam_Start_01", steam_start(), "oneshot")
+    save("Sfx_Steam_Stop_01", steam_stop(), "oneshot")
     dsp.finish(outdir, written)
 
 
