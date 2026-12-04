@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Diesel.Mid
   clips:
-  - {fileID: 8300000, guid: 2e963ec5f9a5c3143af522b53744a595, type: 3}
+  - {fileID: 8300000, guid: 79cf777c5bf9f9f46a40c38107754dc1, type: 3}
   volume: 0.9
   volumeJitter: 0
   pitch: 1

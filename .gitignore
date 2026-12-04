@@ -127,3 +127,9 @@ Assets/Audio/Music/*.wav
 Assets/Audio/Music/*.wav.meta
 Tools/AudioGen/sources/music/*
 !Tools/AudioGen/sources/music/.gitkeep
+
+# Pixabay sound effects (same licence): the downloads and the clips cut from them stay on the PC.
+# Create Sound Bank uses a clip in Assets/Audio/Licensed/ in place of the generated stand-in of the same name.
+Assets/Audio/Licensed/
+Assets/Audio/Licensed.meta
+Tools/AudioGen/sources/licensed/

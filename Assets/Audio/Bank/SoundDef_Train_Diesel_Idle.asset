@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Diesel.Idle
   clips:
-  - {fileID: 8300000, guid: 59c611c590c17104da6e09cd2936ebd2, type: 3}
+  - {fileID: 8300000, guid: 6ddc651ff627f5d4b9f4a49ce8950323, type: 3}
   volume: 0.9
   volumeJitter: 0
   pitch: 1

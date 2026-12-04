@@ -1,0 +1,92 @@
+"""Cuts downloaded Pixabay recordings into game sounds that override the generated stand-ins.
+
+    python Tools/AudioGen/cut_licensed.py
+
+Reads Tools/AudioGen/sources/licensed/ and writes Assets/Audio/Licensed/<Group>/<Name>.wav plus preview_all.wav in
+the scratch folder given as an optional second argument. Both folders are git-ignored: the Pixabay Content License
+does not allow redistributing the files on their own, and this repository is public. Create Sound Bank prefers a
+clip under Assets/Audio/Licensed/ over a stand-in of the same name, so the stand-ins stay in git for everyone else.
+Needs ffmpeg on PATH to decode MP3.
+
+Each CUTS row: (source file, start s, end s, target name, group, level kind, gain dB after levelling).
+Loops get a crossfade so they repeat seamlessly; one-shots get short fades.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+
+import dsp
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, "sources", "licensed")
+OUT = os.path.join(HERE, "..", "..", "Assets", "Audio", "Licensed")
+
+IDLE_DEPART = "freesound_community-diesel-loco-idling-and-departing-16335.mp3"
+APPROACH = "arunangshubanerjee-diesel-engine-train-approaching-realistic-railway-sound-effect-359194.mp3"
+ENGINE = "spinopel-diesel-locomotive-engine-559428.mp3"
+BELL = "caboose_canine-diesel-locomotive-e-bell-loop-495064.mp3"
+
+CUTS = [
+    # Idle: the long steady stretch while the loco stands (4-181 s).
+    (IDLE_DEPART, 40.0, 52.3, "Loop_Diesel_Idle", "Train", "loop", -3.0),
+    # Mid: after the notch-up at 189-191 s, before it drives away (from 208 s).
+    (IDLE_DEPART, 195.5, 205.8, "Loop_Diesel_Mid", "Train", "loop", 0.0),
+    # Heavy: the rough part before the turbo whine starts rising (from 5.5 s).
+    (ENGINE, 0.3, 5.6, "Loop_Diesel_Heavy", "Train", "loop", 1.5),
+    # Bell: a ready-made loop; only a tiny crossfade at the seam.
+    (BELL, 0.0, None, "Loop_Bell", "Train", "loop", 0.0),
+    # Horn: one blast, and the two-blast call.
+    (APPROACH, 3.93, 6.72, "Sfx_Horn_Diesel_01", "Train", "oneshot", 0.0),
+    (APPROACH, 3.93, 9.62, "Sfx_Horn_Diesel_02", "Train", "oneshot", 0.0),
+]
+
+LOOP_XFADE = {"Loop_Bell": 0.02}
+
+
+def decode(path):
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        sys.exit("ffmpeg is not on PATH")
+    tmp = os.path.join(tempfile.mkdtemp(), "out.wav")
+    subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", path, "-ac", "1", "-ar", str(dsp.SR),
+                    "-c:a", "pcm_s16le", tmp], check=True)
+    x, _ = dsp.read_wav(tmp)
+    shutil.rmtree(os.path.dirname(tmp), ignore_errors=True)
+    return x
+
+
+def main(scratch=None):
+    cache, written = {}, []
+    for src, a, b, name, group, kind, gain in CUTS:
+        path = os.path.join(SRC, src)
+        if not os.path.exists(path):
+            print("missing:", src)
+            continue
+        if src not in cache:
+            cache[src] = decode(path)
+        x = cache[src]
+        x = x[int(a * dsp.SR): None if b is None else int(b * dsp.SR)].astype(np.float64)
+        x = x - np.mean(x)
+        x = dsp.normalize_rms(x, dsp.LEVELS[kind] + gain)
+        if name.startswith("Loop_"):
+            x = dsp.loop_crossfade(x, LOOP_XFADE.get(name, 0.3))
+        else:
+            x = dsp.fade(x, 0.015, 0.12)
+        x = dsp.peak_limit(x)
+        out_dir = os.path.join(OUT, group)
+        os.makedirs(out_dir, exist_ok=True)
+        out = os.path.join(out_dir, name + ".wav")
+        dsp.write_wav(out, x)
+        written.append(out)
+        print(f"{name}: {len(x) / dsp.SR:.2f} s, {dsp.rms_db(x):.1f} dBFS RMS")
+    if scratch and written:
+        os.makedirs(scratch, exist_ok=True)
+        dsp.preview_all(written, os.path.join(scratch, "preview_all.wav"))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

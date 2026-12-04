@@ -6,6 +6,8 @@ namespace TerrainEditor
         public string Name;
         public EngineSoundModel Model;
         public string Idle, Mid, Heavy, Start, Stop, Horn, Bell, StopSound;
+        /// <summary>Engine loop pitch at idle and at full rpm.</summary>
+        public float PitchLow = 0.85f, PitchHigh = 1.25f;
     }
 
     internal static partial class SoundSpecs
@@ -44,9 +46,11 @@ namespace TerrainEditor
         internal static readonly ProfileSpec[] Profiles =
         {
             new ProfileSpec { Name = "Diesel", Model = EngineSoundModel.Diesel, Idle = "Train.Diesel.Idle", Mid = "Train.Diesel.Mid", Heavy = "Train.Diesel.Heavy",
-                              Start = "Train.Diesel.Start", Stop = "Train.Diesel.Stop", Horn = "Train.Horn.Diesel" },
+                              Start = "Train.Diesel.Start", Stop = "Train.Diesel.Stop", Horn = "Train.Horn.Diesel",
+                              PitchLow = 0.95f, PitchHigh = 1.12f },
             new ProfileSpec { Name = "DieselUS", Model = EngineSoundModel.Diesel, Idle = "Train.Diesel.Idle", Mid = "Train.Diesel.Mid", Heavy = "Train.Diesel.Heavy",
-                              Start = "Train.Diesel.Start", Stop = "Train.Diesel.Stop", Horn = "Train.Horn.Diesel", Bell = "Train.Bell" },
+                              Start = "Train.Diesel.Start", Stop = "Train.Diesel.Stop", Horn = "Train.Horn.Diesel", Bell = "Train.Bell",
+                              PitchLow = 0.95f, PitchHigh = 1.12f },
             new ProfileSpec { Name = "Electric", Model = EngineSoundModel.Electric, Idle = "Train.Electric.Fan", Mid = "Train.Electric.Whine", Heavy = "Train.Electric.Motor",
                               Start = "Train.Electric.Start", Stop = "Train.Electric.Stop", Horn = "Train.Horn.Electric" },
             new ProfileSpec { Name = "Wagon", Model = EngineSoundModel.None },

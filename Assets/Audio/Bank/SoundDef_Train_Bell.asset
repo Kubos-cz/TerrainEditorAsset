@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Bell
   clips:
-  - {fileID: 8300000, guid: 13619b0f03ccb274eae3bdd6190be6ef, type: 3}
+  - {fileID: 8300000, guid: 56635abb14b0fcc4aa5cfad640fad65c, type: 3}
   volume: 0.6
   volumeJitter: 0
   pitch: 1

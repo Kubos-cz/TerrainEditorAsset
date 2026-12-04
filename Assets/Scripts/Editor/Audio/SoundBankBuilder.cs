@@ -97,16 +97,23 @@ namespace TerrainEditor
             d.spread = s.Spread;
         }
 
+        /// <summary>Folder of licensed recordings kept out of git; a clip here replaces the stand-in of the same name.</summary>
+        internal const string LicensedFolder = "Assets/Audio/Licensed/";
+
         internal static List<(string name, AudioClip clip)> AllClips()
         {
-            var list = new List<(string, AudioClip)>();
+            var byName = new Dictionary<string, (AudioClip clip, bool licensed)>();
             foreach (string guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Audio" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
-                if (clip != null) list.Add((Path.GetFileNameWithoutExtension(path), clip));
+                if (clip == null) continue;
+                string name = Path.GetFileNameWithoutExtension(path);
+                bool licensed = path.Replace('\\', '/').StartsWith(LicensedFolder);
+                if (byName.TryGetValue(name, out var have) && have.licensed && !licensed) continue;
+                byName[name] = (clip, licensed);
             }
-            return list;
+            return byName.Select(kv => (kv.Key, kv.Value.clip)).ToList();
         }
 
         /// <summary>Clips whose file name (without extension) matches the pattern, sorted by name.</summary>

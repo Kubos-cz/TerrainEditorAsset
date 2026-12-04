@@ -51,3 +51,26 @@ re-levelling.
 
 Music (`Music_*.mp3`, Pixabay Content License) goes in `sources/music/` or straight into `Assets/Audio/Music/`.
 The repository is public, so those files are in `.gitignore` and stay on the PC.
+
+## Licensed recordings (Pixabay sound effects)
+
+Recordings under the Pixabay Content License may ship in the game but may not be put up for download on their own,
+and this repository is public. So the downloads live in `sources/licensed/` and the clips cut from them in
+`Assets/Audio/Licensed/<Group>/`, both git-ignored. *Create Sound Bank* uses a clip from `Assets/Audio/Licensed/` in
+place of the stand-in with the same name. After a fresh clone (no licensed files) run *Create Sound Bank* once so
+the bank points at the stand-ins again.
+
+`cut_licensed.py` holds the cut table (source, start, end, target name, level). It needs ffmpeg on PATH
+(`winget install Gyan.FFmpeg`). Run `python Tools/AudioGen/cut_licensed.py <scratch dir>`, then *Create Sound Bank*;
+`<scratch dir>/preview_all.wav` plays every cut in a row.
+
+| Target | Cut from |
+|---|---|
+| `Loop_Diesel_Idle` | diesel-loco-idling-and-departing 40.0-52.3 s (standing idle) |
+| `Loop_Diesel_Mid` | same file 195.5-205.8 s (after the notch-up, before it pulls away) |
+| `Loop_Diesel_Heavy` | diesel-locomotive-engine 0.3-5.6 s (before the turbo whine rises) |
+| `Loop_Bell` | diesel-locomotive-e-bell-loop, whole file |
+| `Sfx_Horn_Diesel_01`, `_02` | diesel-engine-train-approaching 3.93-6.72 s (one blast), 3.93-9.62 s (two blasts) |
+
+Engine start and stop (`Sfx_Diesel_Start_01`, `Sfx_Diesel_Stop_01`) are still stand-ins: none of the recordings
+has a cranking start or a shutdown.

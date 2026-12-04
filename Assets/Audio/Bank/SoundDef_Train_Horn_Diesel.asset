@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.Horn.Diesel
   clips:
-  - {fileID: 8300000, guid: f072e85ca1147a24f8e5f85e2a6febba, type: 3}
+  - {fileID: 8300000, guid: df3b77644a961a945862632e3cab7c5d, type: 3}
+  - {fileID: 8300000, guid: 3db95d4380e56c548b78663153a7d08f, type: 3}
   volume: 1
   volumeJitter: 0
   pitch: 1
