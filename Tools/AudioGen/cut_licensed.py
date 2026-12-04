@@ -31,6 +31,7 @@ ENGINE = "spinopel-diesel-locomotive-engine-559428.mp3"
 BELL = "caboose_canine-diesel-locomotive-e-bell-loop-495064.mp3"
 RUNNING = "freesound_gamestudio-train-running-sound-384968.mp3"
 STOPPING = "spinopel-train-stopping-381855.mp3"
+AIR = "freesound_community-air-or-steam-pressure-release-29600.mp3"
 
 CUTS = [
     # Idle: the long steady stretch while the loco stands (4-181 s).
@@ -54,6 +55,10 @@ CUTS = [
     # speed (pitch and tempo together): spin-up from 35 % with a fade-in, run-down to 30 % with a fade-out.
     (IDLE_DEPART, 60.0, 63.5, "Sfx_Diesel_Start_01", "Train", "oneshot", 0.0),
     (IDLE_DEPART, 70.0, 73.5, "Sfx_Diesel_Stop_01", "Train", "oneshot", 0.0),
+    # Air release at a stop: the decaying hiss at the start of the recording (it is silent from 4.5 s), and a
+    # shorter version for variety.
+    (AIR, 0.0, 4.4, "Sfx_AirRelease_01", "Train", "oneshot", 0.0),
+    (AIR, 0.0, 2.6, "Sfx_AirRelease_02", "Train", "oneshot", -1.0),
 ]
 
 # Speed ramps: name -> (rate at start, rate at end, curve power, fade-in s, fade-out s).
@@ -61,6 +66,9 @@ RAMPS = {
     "Sfx_Diesel_Start_01": (0.35, 1.0, 0.5, 0.6, 0.25),
     "Sfx_Diesel_Stop_01": (1.0, 0.3, 1.6, 0.02, 1.2),
 }
+
+# One-shot fade-out (s) where a cut ends mid-sound; default 0.12.
+FADE_OUT = {"Sfx_AirRelease_02": 1.0}
 
 # Optional high-pass (Hz) before levelling.
 HIGHPASS = {"Loop_BrakeSqueal": 700.0}
@@ -115,7 +123,7 @@ def main(scratch=None):
             r0, r1, pw, fi, fo = RAMPS[name]
             x = dsp.fade(ramp_speed(x, r0, r1, pw), fi, fo)
         else:
-            x = dsp.fade(x, 0.015, 0.12)
+            x = dsp.fade(x, 0.015, FADE_OUT.get(name, 0.12))
         x = dsp.peak_limit(x)
         out_dir = os.path.join(OUT, group)
         os.makedirs(out_dir, exist_ok=True)

@@ -72,10 +72,11 @@ the bank points at the stand-ins again.
 | `Loop_Bell` | diesel-locomotive-e-bell-loop, whole file |
 | `Sfx_Horn_Diesel_01`, `_02` | diesel-engine-train-approaching 3.93-6.72 s (one blast), 3.93-9.62 s (two blasts) |
 | `Sfx_Diesel_Start_01`, `Sfx_Diesel_Stop_01` | idling file 60-63.5 s and 70-73.5 s, sped up from 35 % (start) and slowed to 30 % (stop); there is no real crank in the recordings |
+| `Sfx_AirRelease_01`, `_02` | air-or-steam-pressure-release 0-4.4 s (the hiss at the start), and 0-2.6 s with a 1 s fade |
 | `Loop_Rumble` | train-running-sound 0.2-7.6 s (wheels with joint clicks) |
 | `Loop_BrakeSqueal` | train-stopping 1.5-10.0 s, high-passed at 700 Hz (squeal only; the rumble loop plays under it) |
 
 Train sounds with no recording yet are silent: their generated stand-ins were removed from `Assets/Audio/Train/`
-(electric loops and start/stop, curve squeal, clacks, air and brake release, doors, electric horn). `train_sounds.py`
+(electric loops and start/stop, curve squeal, clacks, brake release, doors, electric horn). `train_sounds.py`
 still makes them if they are wanted back. The stand-ins that have a licensed version stay in git as the fallback for
 a fresh clone.

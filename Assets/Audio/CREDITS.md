@@ -12,3 +12,4 @@ stand-in of the same name. They are listed below because a shipped build contain
 | Sfx_Horn_Diesel_01, _02 (Licensed) | https://pixabay.com/sound-effects/diesel-engine-train-approaching-realistic-railway-sound-effect-359194/ | arunangshubanerjee | Pixabay Content License |
 | Loop_Rumble (Licensed) | https://pixabay.com/sound-effects/train-running-sound-384968/ | freesound_gamestudio | Pixabay Content License |
 | Loop_BrakeSqueal (Licensed) | https://pixabay.com/sound-effects/train-stopping-381855/ | spinopel | Pixabay Content License |
+| Sfx_AirRelease_01, _02 (Licensed) | https://pixabay.com/sound-effects/air-or-steam-pressure-release-29600/ | freesound_community | Pixabay Content License |

@@ -13,7 +13,9 @@ MonoBehaviour:
   m_Name: SoundDef_Train_AirRelease
   m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
   id: Train.AirRelease
-  clips: []
+  clips:
+  - {fileID: 8300000, guid: b20bf11d63b49404da357795e67bb953, type: 3}
+  - {fileID: 8300000, guid: 3908b5b84f92f2d43a652232c279d125, type: 3}
   volume: 0.7
   volumeJitter: 0
   pitch: 1
