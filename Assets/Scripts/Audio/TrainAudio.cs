@@ -146,8 +146,9 @@ namespace TerrainEditor
                 moving = true;
                 GameSound.Play(engineProfile != null ? engineProfile.brakeRelease : "Train.BrakeRelease", lead.transform.position, 1f, lead);
             }
-            if (!moving && stoppedAt > 0f && Time.time - stoppedAt < 0.6f &&
-                (train.State == TrainState.Dwelling || train.State == TrainState.WaitingAtSignal || train.State == TrainState.WaitingAtEnd))
+            // Air release on every full stop (stations, signals, line ends, a stop by hand), not after a crash.
+            if (!moving && stoppedAt > 0f && Time.time - stoppedAt < 2f && !train.IsCrashed &&
+                train.State != TrainState.Crashing && train.State != TrainState.Derailed)
             {
                 GameSound.Play(engineProfile != null ? engineProfile.airRelease : "Train.AirRelease", lead.transform.position, 1f, lead);
                 stoppedAt = -10f;

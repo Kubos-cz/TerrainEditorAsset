@@ -23,7 +23,7 @@ MonoBehaviour:
   bus: 1
   spatial: 1
   minDistance: 3
-  maxDistance: 40
+  maxDistance: 70
   rolloff: 0
   loop: 0
   priority: 128

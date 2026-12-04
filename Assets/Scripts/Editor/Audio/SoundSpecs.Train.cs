@@ -10,6 +10,9 @@ namespace TerrainEditor
         public float PitchLow = 0.85f, PitchHigh = 1.25f;
         /// <summary>Seconds the loops fade in under the start-up sound.</summary>
         public float StartFade = 0.5f;
+        /// <summary>Steam: the chuff id and how many a second at full speed.</summary>
+        public string Chuff;
+        public float ChuffsAtFullSpeed = 8.7f;
     }
 
     internal static partial class SoundSpecs
@@ -37,12 +40,17 @@ namespace TerrainEditor
             TrainShot("Train.Clack", "Sfx_Clack_*", 0.7f, 3f, 35f, 12, 0.02f, 0.06f),
             TrainLoop("Train.Squeal", "Loop_Squeal", 0.5f, 4f, 45f, 4),
             TrainLoop("Train.BrakeSqueal", "Loop_BrakeSqueal", 0.6f, 4f, 50f, 4),
-            TrainShot("Train.AirRelease", "Sfx_AirRelease_*", 0.7f, 3f, 40f, 4, 0.5f),
+            TrainShot("Train.AirRelease", "Sfx_AirRelease_*", 0.7f, 3f, 70f, 4, 0.5f),
             TrainShot("Train.BrakeRelease", "Sfx_BrakeRelease_*", 0.7f, 3f, 40f, 4, 0.5f),
             TrainLoop("Train.Bell", "Loop_Bell", 0.6f, 4f, 60f, 3),
             TrainShot("Train.Doors", "Sfx_Doors_*", 0.6f, 3f, 30f, 4, 1f),
             TrainShot("Train.Horn.Diesel", "Sfx_Horn_Diesel_*", 1f, 6f, 90f, 3),
             TrainShot("Train.Horn.Electric", "Sfx_Horn_Electric_*", 1f, 6f, 90f, 3),
+            TrainLoop("Train.Steam.Idle", "Loop_Steam_Idle", 0.7f, 4f, 60f, 6),
+            TrainLoop("Train.Steam.Running", "Loop_Steam_Running", 0.8f, 4f, 70f, 6),
+            TrainShot("Train.Steam.Chuff", "Sfx_Steam_Chuff_*", 1f, 4f, 80f, 12, 0.03f, 0.04f),
+            TrainShot("Train.Steam.Start", "Sfx_Steam_Start_*", 0.9f, 4f, 60f, 3),
+            TrainShot("Train.Steam.Stop", "Sfx_Steam_Stop_*", 0.9f, 4f, 60f, 3),
         };
 
         internal static readonly ProfileSpec[] Profiles =
@@ -56,6 +64,9 @@ namespace TerrainEditor
             new ProfileSpec { Name = "Electric", Model = EngineSoundModel.Electric, Idle = "Train.Electric.Fan", Mid = "Train.Electric.Whine", Heavy = "Train.Electric.Motor",
                               Start = "Train.Electric.Start", Stop = "Train.Electric.Stop", Horn = "Train.Horn.Electric",
                               StartFade = 2.5f },
+            new ProfileSpec { Name = "Steam", Model = EngineSoundModel.Steam, Idle = "Train.Steam.Idle", Mid = "Train.Steam.Running",
+                              Start = "Train.Steam.Start", Stop = "Train.Steam.Stop", Chuff = "Train.Steam.Chuff",
+                              ChuffsAtFullSpeed = 8.7f, StartFade = 1.5f },
             new ProfileSpec { Name = "Wagon", Model = EngineSoundModel.None },
             new ProfileSpec { Name = "Coach", Model = EngineSoundModel.None, StopSound = "Train.Doors" },
         };
