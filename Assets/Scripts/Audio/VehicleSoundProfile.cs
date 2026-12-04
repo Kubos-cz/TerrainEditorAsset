@@ -26,6 +26,8 @@ namespace TerrainEditor
         [Tooltip("Seconds per notch change up / down.")]
         public float rpmRise = 0.8f, rpmFall = 0.4f;
         public float pitchLow = 0.85f, pitchHigh = 1.25f;
+        [Tooltip("Seconds the engine loops take to fade in after the start-up sound begins.")]
+        public float startFade = 0.5f;
     }
 
     /// <summary>Finds the sound profile of a vehicle (docs/SoundSystemImplementation.md section 6, task 2).</summary>

@@ -32,3 +32,4 @@ MonoBehaviour:
   rpmFall: 0.4
   pitchLow: 0.95
   pitchHigh: 1.12
+  startFade: 3.5

@@ -55,7 +55,7 @@ namespace TerrainEditor
                 if (follow != null) GameSound.Play(running ? profile.startUp : profile.shutDown, follow.position, 1f, owner);
                 wasRunning = running;
             }
-            runFade = Mathf.MoveTowards(runFade, running ? 1f : 0f, dt / 0.5f);
+            runFade = Mathf.MoveTowards(runFade, running ? 1f : 0f, dt / (running ? Mathf.Max(0.05f, profile.startFade) : 0.5f));
 
             if (profile.model == EngineSoundModel.Diesel) UpdateDiesel(speed01, running ? load01 : 0f, dt);
             else UpdateElectric(speed01, load01);

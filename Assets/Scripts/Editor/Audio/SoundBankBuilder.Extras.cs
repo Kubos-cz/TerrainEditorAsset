@@ -28,7 +28,7 @@ namespace TerrainEditor
                 p.idle = s.Idle; p.mid = s.Mid; p.heavy = s.Heavy;
                 p.startUp = s.Start; p.shutDown = s.Stop;
                 p.horn = s.Horn; p.bell = s.Bell; p.stopSound = s.StopSound;
-                p.pitchLow = s.PitchLow; p.pitchHigh = s.PitchHigh;
+                p.pitchLow = s.PitchLow; p.pitchHigh = s.PitchHigh; p.startFade = s.StartFade;
                 EditorUtility.SetDirty(p);
                 list.Add(p);
             }

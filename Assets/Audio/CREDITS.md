@@ -6,7 +6,7 @@ stand-in of the same name. They are listed below because a shipped build contain
 
 | File | Source | Author | Licence |
 |---|---|---|---|
-| Loop_Diesel_Idle, Loop_Diesel_Mid (Licensed) | https://pixabay.com/sound-effects/diesel-loco-idling-and-departing-16335/ | freesound_community | Pixabay Content License |
+| Loop_Diesel_Idle, Loop_Diesel_Mid, Sfx_Diesel_Start_01, Sfx_Diesel_Stop_01 (Licensed) | https://pixabay.com/sound-effects/diesel-loco-idling-and-departing-16335/ | freesound_community | Pixabay Content License |
 | Loop_Diesel_Heavy (Licensed) | https://pixabay.com/sound-effects/diesel-locomotive-engine-559428/ | spinopel | Pixabay Content License |
 | Loop_Bell (Licensed) | https://pixabay.com/sound-effects/diesel-locomotive-e-bell-loop-495064/ | caboose_canine | Pixabay Content License |
 | Sfx_Horn_Diesel_01, _02 (Licensed) | https://pixabay.com/sound-effects/diesel-engine-train-approaching-realistic-railway-sound-effect-359194/ | arunangshubanerjee | Pixabay Content License |

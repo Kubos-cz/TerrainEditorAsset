@@ -49,12 +49,37 @@ CUTS = [
     # Brake squeal: the steady 6 kHz squeal while the train slows (from 1.1 s), with the low rumble filtered out
     # because the rumble loop already plays under it.
     (STOPPING, 1.5, 10.0, "Loop_BrakeSqueal", "Train", "loop", 0.0),
+
+    # Start and stop: the recording has no cranking or shutdown, so both are made from the idle by ramping its
+    # speed (pitch and tempo together): spin-up from 35 % with a fade-in, run-down to 30 % with a fade-out.
+    (IDLE_DEPART, 60.0, 63.5, "Sfx_Diesel_Start_01", "Train", "oneshot", 0.0),
+    (IDLE_DEPART, 70.0, 73.5, "Sfx_Diesel_Stop_01", "Train", "oneshot", 0.0),
 ]
+
+# Speed ramps: name -> (rate at start, rate at end, curve power, fade-in s, fade-out s).
+RAMPS = {
+    "Sfx_Diesel_Start_01": (0.35, 1.0, 0.5, 0.6, 0.25),
+    "Sfx_Diesel_Stop_01": (1.0, 0.3, 1.6, 0.02, 1.2),
+}
 
 # Optional high-pass (Hz) before levelling.
 HIGHPASS = {"Loop_BrakeSqueal": 700.0}
 
 LOOP_XFADE = {"Loop_Bell": 0.02}
+
+
+def ramp_speed(x, r0, r1, power):
+    """Plays x at a speed going from r0 to r1 (1 = normal) along t**power; stops when x runs out."""
+    pos, out, i, n = 0.0, [], 0, len(x)
+    est = int(n / max(0.05, (r0 + r1) / 2))
+    while pos < n - 1:
+        t = min(1.0, i / max(1, est))
+        r = r0 + (r1 - r0) * t ** power
+        out.append(pos)
+        pos += r
+        i += 1
+    idx = np.array(out)
+    return np.interp(idx, np.arange(n), x)
 
 
 def decode(path):
@@ -86,6 +111,9 @@ def main(scratch=None):
         x = dsp.normalize_rms(x, dsp.LEVELS[kind] + gain)
         if name.startswith("Loop_"):
             x = dsp.loop_crossfade(x, LOOP_XFADE.get(name, 0.3))
+        elif name in RAMPS:
+            r0, r1, pw, fi, fo = RAMPS[name]
+            x = dsp.fade(ramp_speed(x, r0, r1, pw), fi, fo)
         else:
             x = dsp.fade(x, 0.015, 0.12)
         x = dsp.peak_limit(x)
