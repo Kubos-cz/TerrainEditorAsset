@@ -375,7 +375,11 @@ namespace TerrainEditor
         {
             if (train == null) return;
             if (!train.CanAddCar(entry.prefab, out string reason)) ShowMessage(reason);
-            else train.AddCar(entry.prefab);
+            else
+            {
+                train.AddCar(entry.prefab);
+                GameSound.Play(SoundIds.TrainCouple, train.Engine.transform.position);
+            }
             RefreshNow();
         }
 
@@ -389,6 +393,7 @@ namespace TerrainEditor
             else
             {
                 train.RemoveCar(index);
+                GameSound.Play(SoundIds.TrainUncouple, train.Engine.transform.position);
                 selected = null;
             }
             RefreshNow();
@@ -451,6 +456,8 @@ namespace TerrainEditor
         private void ShowMessage(string message)
         {
             if (messageText == null) return;
+            // Every non-empty message here is a refusal (adding or removing a car).
+            if (!string.IsNullOrEmpty(message)) GameSound.PlayUI(SoundIds.UIRefuse);
             messageText.text = message;
             messageUntil = Time.unscaledTime + MessageSeconds;
         }

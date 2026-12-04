@@ -1,0 +1,53 @@
+# Sound generators
+
+Python scripts (numpy only: no scipy, no ffmpeg needed) that make every sound of the game as a stand-in
+(docs/SoundSystem.md, docs/SoundSystemImplementation.md section 2.4). Run them from the repository root into a
+scratch folder, then copy the WAVs (not the previews) into `Assets/Audio/<Group>/` and run
+*Tools > Voxel Terrain > Create Sound Bank*. Each script also writes `preview_all.wav` (every file with 0.4 s gaps)
+and `preview_sheet.png` (waveform and spectrogram per file), so don't point it straight at `Assets`.
+
+| Script | Makes | Copy to |
+|---|---|---|
+| `ui_sounds.py` | `UI_*` clicks, tool on/off, window open/close, arm, confirm, refuse; `Sfx_TestTone_01` | `Assets/Audio/UI` (test tone: `Assets/Audio/Test`) |
+| `placement_sounds.py` | `Sfx_Place_*`, `Sfx_Remove_*`, points, signal arm, couple/uncouple, brush, `Loop_Brush` | `Assets/Audio/Placement` |
+| `train_sounds.py` | diesel and electric engine loops, start/stop, rumble, clacks, squeals, air/brake release, bell, doors, horns | `Assets/Audio/Train` |
+| `crash_sounds.py` | `Sfx_Crash_*` impact, crush, derail, kink, snap, settle, thud, metal hit, debris; `Loop_Crash_Scrape` | `Assets/Audio/Crash` |
+| `ambience.py` | `Amb_*` wind, high wind, meadow, forest, water beds; bird, splash and gust spots | `Assets/Audio/Ambience` |
+| `process_sources.py` | levels downloaded recordings in `sources/<group>/` to the same file names | the group's folder |
+
+Run: `python Tools/AudioGen/<script>.py <outdir>`. The generators are seeded, so running them again gives the
+same samples. `dsp.py` holds the shared helpers.
+
+## Levels
+
+RMS of the whole file, then peak-limited to -1 dBFS (short transients may stay below the target):
+
+| Kind | dBFS |
+|---|---|
+| UI | -24 |
+| placement | -22 |
+| world one-shots | -20 |
+| crash impacts | -16 |
+| loops | -22 |
+| ambience beds | -26 |
+| ambience spots | -24 |
+
+Balance between sounds is tuned with the volumes in `Assets/Scripts/Editor/Audio/SoundSpecs*.cs`, not by
+re-levelling.
+
+## File names (the importer sets import settings by prefix)
+
+`UI_` UI one-shots, `Sfx_` world one-shots, `Loop_` world loops, `Amb_` ambience, `Music_` music. Variations are
+`_01`, `_02`, ...; a spec pattern like `Sfx_Clack_*` picks them all up.
+
+## Replacing a stand-in with a recording
+
+1. Download (CC0, e.g. Freesound with the *Creative Commons 0* filter) and rename it to the target name, e.g.
+   `Loop_Diesel_Idle.wav`, into `sources/<group>/`.
+2. Add a line to `sources/CREDITS.md` (file, URL, author, licence) and to `Assets/Audio/CREDITS.md`.
+3. `python Tools/AudioGen/process_sources.py Tools/AudioGen/sources <outdir>`; without ffmpeg only WAV files are
+   accepted.
+4. Copy `<outdir>/<name>.wav` over the stand-in in `Assets/Audio/<Group>/` and run *Create Sound Bank*.
+
+Music (`Music_*.mp3`, Pixabay Content License) goes in `sources/music/` or straight into `Assets/Audio/Music/`.
+The repository is public, so those files are in `.gitignore` and stay on the PC.

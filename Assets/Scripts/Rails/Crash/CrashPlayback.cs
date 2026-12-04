@@ -190,6 +190,15 @@ namespace TerrainEditor
 
         private void Fire(RunEvent e)
         {
+            // Sound only listens (docs/SoundSystem.md section 6). Rest events have no body.
+            RollingStock rs = null;
+            if (e.Kind != RunEventKind.Rest && e.Body >= 0 && e.Body < vehicles.Count)
+            {
+                PlayVehicle pv = vehicles[e.Body];
+                rs = pv.Train != null && pv.Index < pv.Train.Vehicles.Count ? pv.Train.Vehicles[pv.Index] : null;
+            }
+            CrashAudio.OnRunEvent(this, e, rs);
+
             switch (e.Kind)
             {
                 case RunEventKind.Break:

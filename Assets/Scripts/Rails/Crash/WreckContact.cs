@@ -62,6 +62,13 @@ namespace TerrainEditor
             {
                 ContactPoint hit = collision.GetContact(0);
                 Vehicle.Train.GroundHit(Vehicle, hit.point, hit.normal, collision.relativeVelocity.magnitude);
+                CrashAudio.OnGroundHit(Vehicle, hit.point, collision.relativeVelocity.magnitude);
+            }
+            if (Simulated && Vehicle != null && collision.contactCount > 0 && collision.relativeVelocity.magnitude > 1.5f)
+            {
+                RollingStock struck = collision.collider.GetComponentInParent<RollingStock>();
+                if (struck != null && struck != Vehicle)
+                    CrashAudio.OnVehicleHit(Vehicle, collision.GetContact(0).point, collision.relativeVelocity.magnitude);
             }
             if (collision.relativeVelocity.magnitude > 1f && collision.contactCount > 0 &&
                 TryGetComponent(out VehicleDamage damage))

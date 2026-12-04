@@ -625,6 +625,7 @@ namespace TerrainEditor
                 return false;
             }
             SetPoints(piece, !IsPointsReversed(piece));
+            GameSound.Play(SoundIds.TrackPoints, piece.transform.position);
             return true;
         }
 

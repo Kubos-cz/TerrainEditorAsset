@@ -291,7 +291,13 @@ namespace TerrainEditor
         {
             GameObject go = preview.block.PlaceObject(Selected, preview.x, preview.z, preview.slot, preview.rotation);
             if (go != null) Network.EnsureBuilt();
+            if (go != null) Placed?.Invoke(go);
         }
+
+        /// <summary>A signal was placed (instance). Used by the sound system.</summary>
+        public event System.Action<GameObject> Placed;
+        /// <summary>A signal was removed (its world position). Used by the sound system.</summary>
+        public event System.Action<Vector3> Removed;
 
         /// <summary>Removes the signal nearest a world point, within a tile.</summary>
         public bool RemoveNear(Vector3 point)
@@ -309,7 +315,10 @@ namespace TerrainEditor
             }
             if (best == null) return false;
             VoxelTerrain block = best.GetComponentInParent<VoxelTerrain>();
-            return block != null && block.RemoveObject(best.gameObject) != null;
+            Vector3 at = best.transform.position;
+            bool removed = block != null && block.RemoveObject(best.gameObject) != null;
+            if (removed) Removed?.Invoke(at);
+            return removed;
         }
 
         #region Drawing

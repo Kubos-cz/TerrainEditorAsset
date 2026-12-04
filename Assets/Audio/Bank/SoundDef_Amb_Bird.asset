@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2c8a922520304840bcb76c27f621e06, type: 3}
+  m_Name: SoundDef_Amb_Bird
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.SoundDef
+  id: Amb.Bird
+  clips:
+  - {fileID: 8300000, guid: 178918a671dff25409a8ee2ab225d566, type: 3}
+  - {fileID: 8300000, guid: 2e067eadbddc2a54681dacf477a4573e, type: 3}
+  - {fileID: 8300000, guid: 3777d0de658c9dc48aa507bdfcb69e19, type: 3}
+  - {fileID: 8300000, guid: 1341e2e2de929c246b228ca28f5775b0, type: 3}
+  - {fileID: 8300000, guid: acae323dde6723f4dbd154fbc3522b31, type: 3}
+  - {fileID: 8300000, guid: f87cef3cdb811b843ab555ae7126958c, type: 3}
+  volume: 0.5
+  volumeJitter: 0
+  pitch: 1
+  pitchJitter: 0.05
+  bus: 2
+  spatial: 1
+  minDistance: 4
+  maxDistance: 40
+  rolloff: 1
+  loop: 0
+  priority: 180
+  maxInstances: 2
+  stealOldest: 1
+  minInterval: 1.5
+  intensityToVolume:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 1
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 1
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  intensityToPitch:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  lowPassHz: 0
+  spread: 0

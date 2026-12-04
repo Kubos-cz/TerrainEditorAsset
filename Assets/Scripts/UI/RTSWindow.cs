@@ -95,6 +95,7 @@ namespace TerrainEditor
         public void Open()
         {
             if (canvas == null) return;
+            if (!IsOpen) GameSound.PlayUI(SoundIds.UIWindowOpen);
             canvas.gameObject.SetActive(true);
             openWindows.Remove(this); // the newest window is the topmost
             openWindows.Add(this);
@@ -104,6 +105,7 @@ namespace TerrainEditor
         public void Close()
         {
             if (!IsOpen) return;
+            GameSound.PlayUI(SoundIds.UIWindowClose);
             canvas.gameObject.SetActive(false);
             openWindows.Remove(this);
             OnClosed();

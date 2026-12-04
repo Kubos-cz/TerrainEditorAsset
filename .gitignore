@@ -117,3 +117,13 @@ InitTestScene*.unity*
 /.claude/
 /ProfilerCaptures/
 /crash_stage2_flat.png
+
+# Music under the Pixabay Content License stays out of this public repository (docs/SoundSystem.md 11.3)
+Assets/Audio/Music/*.mp3
+Assets/Audio/Music/*.mp3.meta
+Assets/Audio/Music/*.ogg
+Assets/Audio/Music/*.ogg.meta
+Assets/Audio/Music/*.wav
+Assets/Audio/Music/*.wav.meta
+Tools/AudioGen/sources/music/*
+!Tools/AudioGen/sources/music/.gitkeep

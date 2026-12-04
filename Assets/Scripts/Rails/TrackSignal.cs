@@ -121,6 +121,7 @@ namespace TerrainEditor
         {
             HeldBy = aspect == SignalAspect.Clear ? train : null;
             if (aspect == Aspect && moveTime < 0f) return;
+            GameSound.Play(SoundIds.TrackSignalArm, transform.position);
             Aspect = aspect;
             fromAngle = angle;
             toAngle = aspect == SignalAspect.Clear ? ClearAngle : 0f;

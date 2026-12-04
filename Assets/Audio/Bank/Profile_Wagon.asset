@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0bdc858fe6863a94ab4e8dd4d0819d07, type: 3}
+  m_Name: Profile_Wagon
+  m_EditorClassIdentifier: Assembly-CSharp::TerrainEditor.VehicleSoundProfile
+  model: 0
+  idle: 
+  mid: 
+  heavy: 
+  startUp: 
+  shutDown: 
+  horn: 
+  bell: 
+  rumble: Train.Rumble
+  clack: Train.Clack
+  squeal: Train.Squeal
+  brakeSqueal: Train.BrakeSqueal
+  airRelease: Train.AirRelease
+  brakeRelease: Train.BrakeRelease
+  stopSound: 
+  notches: 8
+  rpmRise: 0.8
+  rpmFall: 0.4
+  pitchLow: 0.85
+  pitchHigh: 1.25

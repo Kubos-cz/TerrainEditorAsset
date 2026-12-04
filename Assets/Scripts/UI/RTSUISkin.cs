@@ -125,6 +125,7 @@ namespace TerrainEditor
                 pressedSprite = PressedSprite, selectedSprite = ButtonSprite, highlightedSprite = ButtonSprite,
             };
             button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick.AddListener(() => GameSound.PlayUI(SoundIds.UIClick));
             return button;
         }
 

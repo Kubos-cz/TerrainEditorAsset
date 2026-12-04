@@ -71,6 +71,15 @@ namespace TerrainEditor
         private float targetPitch = 55f, pitch;
         private float targetDistance = 40f, distance;
 
+        /// <summary>The point on the ground the camera orbits (used by the sound listener).</summary>
+        public Vector3 Focus => focus;
+        /// <summary>Current distance from the focus to the camera.</summary>
+        public float Distance => distance;
+        /// <summary>Current yaw in degrees.</summary>
+        public float Yaw => yaw;
+        public float MinDistance => minDistance;
+        public float MaxDistance => maxDistance;
+
         private Bounds worldBounds;
         private bool hasBounds;
         private Vector2 lastPointer;

@@ -118,6 +118,10 @@ namespace TerrainEditor
 
         public bool HasHover => hasHover;
         public bool StrokeActive => stroke != null;
+        /// <summary>Steps of the running stroke (+ up, - down; 0 when none). Read by the sound system.</summary>
+        public int StrokeSteps => stroke != null ? stroke.Steps : 0;
+        /// <summary>Where the running stroke is anchored in the world. Read by the sound system.</summary>
+        public Vector3 StrokeCentre => stroke != null ? stroke.AnchorWorld : Vector3.zero;
         public bool Selecting => selecting;
         /// <summary>True from a cancelling right press until the right button is released (the camera must not pan then).</summary>
         public bool SuppressRightDrag { get; private set; }

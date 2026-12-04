@@ -30,6 +30,8 @@ namespace TerrainEditor
         [Min(0f)] public float power = 0f;
         [Tooltip("Engines only. An electric engine only runs on electrified track.")]
         public TractionKind traction = TractionKind.Diesel;
+        [Tooltip("Sounds of this vehicle. Empty = the default for its kind and traction (docs/SoundSystem.md).")]
+        public VehicleSoundProfile soundProfile;
         [Tooltip("24 x 24 icon: the engine's button in the Engines tool.")]
         public Sprite icon;
         [Tooltip("What it carries, e.g. General. Empty = nothing.")]

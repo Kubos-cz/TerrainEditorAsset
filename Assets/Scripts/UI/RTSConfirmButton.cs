@@ -31,9 +31,11 @@ namespace TerrainEditor
             if (armedUntil >= 0f && Time.unscaledTime <= armedUntil)
             {
                 Disarm();
+                GameSound.PlayUI(SoundIds.UIConfirm);
                 Confirmed?.Invoke();
                 return;
             }
+            GameSound.PlayUI(SoundIds.UIArm);
             armedUntil = Time.unscaledTime + Window;
             label.text = "Sure?";
             label.color = RTSUISkin.HighlightColor;
