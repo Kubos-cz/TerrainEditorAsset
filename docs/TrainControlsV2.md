@@ -24,6 +24,7 @@ The first half (§1-§8) is the design: **what** and **why**. The second half (�
 4. **Audio follows the states**, not the raw speed: start-up sound, then idle; brake release, then the engine notches up, then the train moves; the train stops, air release, a short pause, then the shut-down sound. Per engine type (diesel, electric, steam), with the timings in §7.
 5. **Horn** for every engine: diesel and electric horns, a steam whistle, played from the new **Horn** button. Steam engines also get a **cylinder-cock hiss** when they pull away.
 6. **New control panel** in the train window (§8): engine button with a lamp, Auto/Manual switch, Go/Stop, speed − / readout / +, Reverse, Horn.
+7. **Driver's panel on the main screen** (§8.5, Kubos's idea): switch a train to Manual in its window, close the window, and the drive controls stay in the **bottom right corner** of the game screen while you watch the train.
 
 ## 3. Decisions
 
@@ -43,7 +44,7 @@ The first half (§1-§8) is the design: **what** and **why**. The second half (�
 | Horn | One blast per click, any mode, whenever the engine is not Off. Button only, no automatic horn (Q5). |
 | Hotkeys | The controls are **UI buttons**. Each has a key-binding slot, **unbound by default** (Q6), so keys can be assigned later without code changes (§8.4). |
 | Speed unit | tiles/s, as now (Q11). |
-| Window closed | A manual train keeps driving at its set speed when its train window is closed (Q12). |
+| Window closed | A manual train keeps driving at its set speed when its train window is closed (Q12), and its controls move to the **driver's panel** in the bottom right corner of the main screen (§8.5). |
 
 ## 4. Non-goals
 
@@ -302,7 +303,28 @@ No new buttons *(Q10 unanswered; spec call)*. The state column shows the new tex
 
 ### 8.4 Hotkeys
 
-The buttons are the controls (Kubos, Q6). Each drive action also gets a key-binding slot, **unbound by default**: `[SerializeField] Key engineKey, goKey, fasterKey, slowerKey, reverseKey, hornKey, modeKey = Key.None` on `RailScreens` (the component that owns the train window and lives on the world, so the fields show in its Inspector). `TrainDrivePanel.HandleKeys()` runs while the window is open and the train isn't crashed and, for each key that is not `Key.None` and was pressed this frame (`Keyboard.current[key].wasPressedThisFrame`, the pattern in `SignalTool.KeyPressed`), does what the button does. Faster/slower repeat while held, like the buttons. With every key at `None` nothing is read. A key settings screen is for later.
+The buttons are the controls (Kubos, Q6). Each drive action also gets a key-binding slot, **unbound by default**: `[SerializeField] Key engineKey, goKey, fasterKey, slowerKey, reverseKey, hornKey, modeKey = Key.None` on `RailScreens` (the component that owns the train window and lives on the world, so the fields show in its Inspector). `TrainDrivePanel.HandleKeys()` runs for the train window's train while the window is open, otherwise for the driver's panel's train while that panel shows (§8.5), only if the train isn't crashed, and, for each key that is not `Key.None` and was pressed this frame (`Keyboard.current[key].wasPressedThisFrame`, the pattern in `SignalTool.KeyPressed`), does what the button does. Faster/slower repeat while held, like the buttons. With every key at `None` nothing is read. A key settings screen is for later.
+
+### 8.5 Driver's panel (main screen, bottom right)
+
+Kubos's flow: click a train → its train window opens → click **Manual** → close the window → the drive controls are now on the main screen, in the **bottom right corner**, and the game view is free to watch the train.
+
+```
+                                                           ┌ Train 3 · Manual ─────────── [▢] [×] ┐
+                                                           │ ● Running   [Stop engine]             │
+                                                           │ [⟲] [−] ▕████▏··│··▕ 1.8/2.0 [+] [STOP] [Horn] │
+                                                           └───────────────────────────────────────┘
+   [Rail][Stops][Engines] | [Objects] | [Brush]   (bottom toolbar, centred)                screen corner ┘
+```
+
+- **What it is**: a `TrainDriveHud` MonoBehaviour that `RailScreens` adds next to itself (like its windows). Its own overlay canvas (`RTSUISkin.OverlayCanvas`, sorting order below the windows' canvas and at the toolbar's), the toolbar's frame (`Skin.BarFrame`) and pixel scale. Anchored bottom right with the toolbar's `screenMargin`. The bottom toolbar is centred (`BarAlignment.Center` in the sample scene), so the corner is free; at narrow widths the HUD moves up above the toolbar's top edge if the two rects overlap (check each frame with the toolbar's frame rect).
+- **Contents**: the same `TrainDrivePanel` as in the window, built in a **compact layout** (`TrainDrivePanel(..., compact: true)`, about 400 × 110 at 1x): title row with the train name, "Manual" and the state text; row A engine lamp, engine text and button; row B Reverse (icon-sized), −, gauge with "1.8 / 2.0", +, Go/Stop, Horn. No Auto/Manual switch in the HUD (that stays in the window).
+- **Title buttons**: **[▢]** opens the train window for that train (the window then hides the HUD, §below); **[×]** hides the HUD (the train keeps driving; it comes back when its window is opened and closed again while it is Manual).
+- **Which train** (`RailScreens.DrivenTrain`): the train whose window was last closed while it was in Manual mode. Switching a train to Manual in its window makes it the driven train at once. One HUD, one train at a time; driving several manual trains means opening each one's window in turn. *(spec call; see Q13)*
+- **When it shows**: a driven train exists, it is still Manual, not deleted and not crashed, the HUD hasn't been closed with [×], and **no `RTSWindow` is open** (one thing at a time, as RailUI.md decided; the window has the full panel anyway). Tools may be on while it shows: it is a HUD, not a window, so it doesn't switch tools off.
+- **It ends** when the train goes back to Auto (in its window), is deleted, or crashes (the HUD shows "Crashed" for 3 s, then hides).
+- **Clicks**: the HUD is uGUI under the EventSystem, so the tools' `IsPointerOverGameObject` checks already ignore clicks on it. The train pick in `RailScreens` (left click with no tool on) must skip clicks over the HUD too: give `TrainDriveHud` a `static bool CoversScreenPoint(Vector2)` like `RTSWindow.CoversScreenPoint` and check both.
+- **Keys**: the unbound key slots of §8.4 drive the HUD's train while it shows.
 
 ---
 
@@ -326,7 +348,8 @@ New:
 ```
 Assets/Scripts/Rails/TrainController.Controls.cs     C1, C3   engine and movement state machines, commands, manual mode
 Assets/Scripts/Editor/Placement/RailSelfTest.Controls.cs   C1, C3   new Rail Self-Test checks
-Assets/Scripts/Rails/UI/TrainDrivePanel.cs           C4       the DRIVE panel, built into TrainWindow
+Assets/Scripts/Rails/UI/TrainDrivePanel.cs           C4       the DRIVE panel, full (train window) and compact (HUD) layouts
+Assets/Scripts/Rails/UI/TrainDriveHud.cs             C4       the driver's panel in the bottom right corner (§8.5)
 ```
 
 Existing files touched (the complete list):
@@ -336,7 +359,7 @@ Existing files touched (the complete list):
 | `Rails/TrainController.cs` | `EngineRunning` becomes a computed getter; `StartEngine`/`StopEngine` move to Controls.cs; `Tick`: `TickControls(dt)` first, `!EngineRunning` → `!CanDrive`, dwell/wait release lead (§5.4), `EndTick(before)` last; `Drive`: manual speed cap; `Arrive`: manual end; `Plan`: skip `PlanLine` in Manual | C1, C3 |
 | `Rails/TrainController.Authority.cs` | `UpdateAuthority`: `if (!EngineRunning) return;` → `if (!CanDrive && Motion != MotionState.Releasing) return;` | C1 |
 | `Rails/TrainController.Crash.cs` | `BeginCrashing`, `EnterCrashed`: `EngineRunning = false;` → `ForceEngineOff();` | C1 |
-| `Rails/UI/RailScreens.cs` | `StateText` per §8.2; the unbound key fields of §8.4 | C1, C3, C4 |
+| `Rails/UI/RailScreens.cs` | `StateText` per §8.2; the unbound key fields of §8.4; adds `TrainDriveHud`; `DrivenTrain`; the train pick skips the HUD | C1, C3, C4 |
 | `Rails/UI/TrainWindow.cs` | size 720 × 600; remove `engineButton`; build and refresh `TrainDrivePanel`; pass the key fields to it | C4 |
 | `Rails/UI/TrainListWindow.cs` | "M" marker before manual trains' names | C4 |
 | `Audio/EngineSoundDriver.cs` | `EngineSoundPhase`, phase-driven start/stop, `stopFade` | C2 |
@@ -575,7 +598,7 @@ All Rail checks green (old, C1, C3); Sound Self-Test unchanged.
 
 ### C4. UI
 
-**Goal:** §8: the DRIVE panel, state texts, hotkeys, list marker.
+**Goal:** §8: the DRIVE panel, the driver's panel in the corner, state texts, key slots, list marker.
 
 #### Task 1. `TrainDrivePanel.cs`
 
@@ -584,7 +607,7 @@ A plain class (not a MonoBehaviour) owned by `TrainWindow`, built in `OnBuild` a
 ```csharp
 internal sealed class TrainDrivePanel
 {
-    public TrainDrivePanel(RTSUISkin skin, RectTransform parent, float y, float width);
+    public TrainDrivePanel(RTSUISkin skin, RectTransform parent, float y, float width, bool compact = false);
     public void SetTrain(TrainController train);
     public void Refresh();                 // texts, enabled states, pushed Auto/Manual
     public void Tick(float unscaledDt);    // lamp blink, gauge, held +/- repeat
@@ -608,13 +631,33 @@ Button actions: engine → `StartEngine()` / `StopEngine()`; Auto/Manual → `Se
 - `TrainListWindow`: "M " before the name of a Manual train.
 - `RailScreens.StateText` per §8.2 (C1 did the engine part; add the Manual part).
 
-#### Task 4. Play checks and screenshots
+#### Task 4. `TrainDriveHud.cs` and `RailScreens`
+
+```csharp
+public class TrainDriveHud : MonoBehaviour
+{
+    internal void Init(RailScreens owner, RTSUISkin skin);
+    public TrainController Train { get; }            // the train shown, or null
+    public bool Showing { get; }
+    public static bool CoversScreenPoint(Vector2 screenPoint);
+    internal void Drive(TrainController train);      // set by RailScreens when a Manual train's window closes
+    internal void Hide();                            // the [×] button
+}
+```
+
+- `RailScreens`: `public TrainController DrivenTrain => hud.Train;`. When the train window closes (hook `TrainWindow.OnClosed`, or `RailScreens` watching the window's `IsOpen` go false) with a train in Manual mode → `hud.Drive(train)`. `TrainDrivePanel`'s Manual button also calls it, so the HUD is ready the moment the window closes.
+- `TrainDriveHud.Update`: visibility per §8.5 (`RTSWindow` needs a `public static bool AnyOpen => openWindows.Count > 0;` if there is none), `panel.Tick`, `panel.HandleKeys()` while showing, overlap check with the toolbar.
+- Pick: wherever `RailScreens` checks `RTSWindow.CoversScreenPoint` before picking a train, also check `TrainDriveHud.CoversScreenPoint`.
+
+#### Task 5. Play checks and screenshots
 
 Harness (scratch folder, `unity command script run`, focus settings from the testing notes): open the train window on a sample train; invoke the panel buttons' `onClick` in order (Start engine, Go, Manual, + × 4, Stop, Reverse, Go, Horn, Stop engine) stepping frames between; after each, read `EnginePhase`, `Motion`, `Mode`, `ManualSpeed` and the panel's texts and enabled states against §8.1. Take screenshots of the window in Off, Starting, Auto running and Manual running (deviceScaleFactor 1 for checks; send Kubos one at 2).
 
+HUD harness: open a train's window, press Manual, close the window → the HUD shows, bottom right, not overlapping the toolbar, with that train's name; its Go, + and Horn work (same reads as above); opening any window hides it, closing brings it back; [×] hides it with the train still moving; switching the train back to Auto ends it; a click over the HUD doesn't open a train window. Screenshot of the full screen with the HUD.
+
 #### Done when (C4)
 
-Play checks pass; screenshots posted; all self-tests green. **Hand-test list**: everything in §8.1 by mouse, a key bound in the `RailScreens` Inspector works (all unbound by default), the tooltips on disabled buttons, a manual train running a red signal, overrunning a dead end slow and fast, reversing out, switching modes while moving, the Trains list markers.
+Play checks pass; screenshots posted; all self-tests green. **Hand-test list**: everything in §8.1 by mouse, a key bound in the `RailScreens` Inspector works (all unbound by default), the tooltips on disabled buttons, a manual train running a red signal, overrunning a dead end slow and fast, reversing out, switching modes while moving, the Trains list markers, the driver's panel flow of §8.5 (Manual in the window, close, drive from the corner, reopen, [×]), the HUD next to the toolbar at a narrow window size.
 
 ---
 
@@ -652,4 +695,7 @@ Unity open.
 | Q11 | tiles/s or km/h? | **tiles/s.** |
 | Q12 | Does a manual train keep driving when its window closes? | **Yes.** "Window" means the train window (opened by clicking a train or from the Trains list); closing it doesn't stop a manual train. |
 
-Still open (not blocking C1-C2): Q10, and whether the fast-overrun derailment of §6 should also happen with Accidents off (the plan says no: Accidents off means no damage anywhere).
+| Q12b | (2026-12-05, Kubos) Manual controls should be on the main screen after the window is closed. | **The driver's panel, bottom right** (§8.5). |
+| Q13 | Driver's panel: only for the one train last put in Manual (this plan), or a panel that lists every manual train with a switcher? And should an **auto** train get it too (engine, Go/Stop, horn)? | One manual train at a time; auto trains don't get it. |
+
+Still open (not blocking C1-C2): Q13, Q10, and whether the fast-overrun derailment of §6 should also happen with Accidents off (the plan says no: Accidents off means no damage anywhere).
