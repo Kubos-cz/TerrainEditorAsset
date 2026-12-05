@@ -1,6 +1,6 @@
 # Train Controls v2: engine, movement and manual driving
 
-Status: **plan** (2026-12-05), not implemented. Written from the code on branch `claude/project-thread-o2k8fr` (commit `d9ec01b`, Mogul and all three engine sound models). Waiting for Kubos's answers to §13; until then the *(spec call)* defaults below apply.
+Status: **plan** (2026-12-05), not implemented. Written from the code on branch `claude/project-thread-o2k8fr` (commit `d9ec01b`, Mogul and all three engine sound models). Kubos answered the open questions on 2026-12-05 (§13); the plan below follows his answers. Remaining *(spec call)* items are calls made while writing.
 
 Read first: [RailSystem.md](RailSystem.md) (network, `TrainController`), [RailNetwork.md](RailNetwork.md) §5-§7 (routes, signals, reservations, lines), [RailUI.md](RailUI.md) (the train window), [SoundSystem.md](SoundSystem.md) §5 (train sounds) and [SoundSystemImplementation.md](SoundSystemImplementation.md) §0 and §2.6 (rules and the Unity CLI). All code is in the `TerrainEditor` namespace under `Assets/Scripts`, no asmdefs, Unity 6000.6, URP, **Input System only**.
 
@@ -19,10 +19,10 @@ The first half (§1-§8) is the design: **what** and **why**. The second half (�
 ## 2. What v2 adds
 
 1. **Two separate state machines per train:** the **engine** (Off, Starting, Idling, Running, ShuttingDown) and the **movement** (Stopped, Releasing, Accelerating, Cruising, Braking). The engine must have finished starting before the train may move. The engine shuts down only after the train has fully stopped.
-2. **Two separate player commands:** *Start / Stop engine* and *Go / Stop* (movement). In Auto mode Go/Stop means "run the service" / "hold here". In Manual mode the player drives.
-3. **Manual mode** per train: the player sets a target speed with **+** and **−**, presses **Go** and **Stop**, can **Reverse** while standing, and blows the **Horn**. Signals, speed limits and track ends still protect the train (§6).
+2. **Two separate player commands:** *Start / Stop engine* and *Go / Stop* (movement). In Auto mode starting the engine is enough: the train sets off by itself once the engine has started; Go/Stop then means "run the service" / "hold here". Go with the engine off starts the engine first. In Manual mode the player drives.
+3. **Manual mode** per train: the player sets a target speed with **+** and **−**, presses **Go** and **Stop**, can **Reverse** while standing, and blows the **Horn**. **Full manual control:** no signal holds, no speed-limit cap, no automatic stop before track ends (§6).
 4. **Audio follows the states**, not the raw speed: start-up sound, then idle; brake release, then the engine notches up, then the train moves; the train stops, air release, a short pause, then the shut-down sound. Per engine type (diesel, electric, steam), with the timings in §7.
-5. **Horn** for every engine: diesel and electric horns, a steam whistle, played from the new **Horn** button.
+5. **Horn** for every engine: diesel and electric horns, a steam whistle, played from the new **Horn** button. Steam engines also get a **cylinder-cock hiss** when they pull away.
 6. **New control panel** in the train window (§8): engine button with a lamp, Auto/Manual switch, Go/Stop, speed − / readout / +, Reverse, Horn.
 
 ## 3. Decisions
@@ -32,23 +32,27 @@ The first half (§1-§8) is the design: **what** and **why**. The second half (�
 | Separation | Engine state and movement state are separate enums with separate commands; the UI and the sound both read them. |
 | Who owns the timings | **The controller**, not the sound. Sound still never changes driving (SoundSystemImplementation.md §0 rule 4). The sound is cut and faded to fit the controller's timings (§7.1). |
 | Default for a new train | Engine **Off**, movement **Stopped**, mode **Auto**, Go off. As today a new train stands still. |
-| Auto mode and Go | Starting the engine does **not** make the train move. Go has to be pressed too (the separation the request asks for). *(spec call; see Q1)* |
-| Go during start-up | Allowed and **queued**: the train moves as soon as the engine has started. Saves a click. *(spec call)* |
+| Auto mode and Go | **Start engine sets Go too** (Kubos, Q1): the train sets off by itself, but only after the engine has finished starting. Stop holds it with the engine running; Go resumes. |
+| Go with the engine off | Any mode: **Go starts the engine**, and the train moves once start-up is done (the delay is always there). |
+| Go during start-up | Allowed and **queued**: the train moves as soon as the engine has started. |
 | Stop engine while moving | Allowed. It means "brake to a stop, then shut down": Go is cleared, the train brakes at its normal rate, and the shut-down starts `ShutdownSettle` seconds after it stands still. |
 | Start engine while shutting down | Refused (button disabled) until the engine is Off. |
-| Manual protection | Manual trains obey signals, speed limits and track ends automatically (a train-protection system). No passing signals at Stop. *(spec call; see Q3)* |
+| Manual protection | **None** (Kubos, Q3: full manual control, no limits, no overrides). A manual train passes signals at Stop, ignores speed limits and runs into track ends (§6). Only the engine's own top speed and its acceleration and braking rates apply, because they are physics, not protection. |
 | Manual route | Follows the points **as set**, like a train without a line. The player sets points with the existing switch click; points reserved by another train can't be flipped (as today). |
-| Reverse | Added as a fifth drive button (the request lists four). Without it a manual train at a dead end is stuck. Only at a standstill. *(spec call; see Q2)* |
-| Horn | One blast per click, any mode, whenever the engine is not Off. |
-| Hotkeys | Only while that train's window is open: **H** horn, **Space** Go/Stop, **=** / **−** (and keypad + / −) set speed, **R** reverse. Camera keys (WASD, QE, arrows) are untouched. *(spec call; see Q6)* |
+| Reverse | A fifth drive button (Kubos, Q2). Only at a standstill. |
+| Horn | One blast per click, any mode, whenever the engine is not Off. Button only, no automatic horn (Q5). |
+| Hotkeys | The controls are **UI buttons**. Each has a key-binding slot, **unbound by default** (Q6), so keys can be assigned later without code changes (§8.4). |
+| Speed unit | tiles/s, as now (Q11). |
+| Window closed | A manual train keeps driving at its set speed when its train window is closed (Q12). |
 
 ## 4. Non-goals
 
 - No change to driving physics from mass or power (still `maxSpeed`, `acceleration`, `braking`).
-- No throttle notches as the player control: the player sets a **target speed**, the train accelerates and brakes at its own rates (cruise control). A notch throttle is a possible later mode.
+- No throttle notches as the player control: the player sets a **target speed** (Q4), the train accelerates and brakes at its own rates (cruise control).
+- No derailment from overspeed on curves or points: there is no such mechanic yet, so a manual train ignoring a speed limit just runs through at its speed (possible later, see §6).
 - No saving: modes and states last for the Play session, like everything else.
 - No driver's cab view or follow camera (possible later).
-- No automatic horn rules (departure blast, tunnel blast, crash warning) in this pass: they stay parked (SoundSystem.md §5.5), see Q5.
+- No automatic horn rules (departure blast, tunnel blast, crash warning): button only (Q5).
 - No change to how auto trains plan, reserve or dwell, apart from the start and stop timing in §5.
 
 ---
@@ -118,10 +122,9 @@ private bool CanDrive => (EnginePhase == EngineState.Idling || EnginePhase == En
 
 | Player does | Engine | Movement | The train |
 |---|---|---|---|
-| Start engine | Off → Starting → Idling | Stopped | stands, engine idles |
-| Go | Idling | Stopped → Releasing → Accelerating … | runs its line (or shuttles), dwells and departs on its own |
+| Start engine (or Go with the engine off) | Off → Starting → Idling → Running | Stopped → (after `StartSeconds`) Releasing → Accelerating … | stands while the engine starts, then runs its line (or shuttles), dwells and departs on its own |
 | Stop | Running | Braking → Stopped | brakes at its rate and holds where it halts (not at the next stop); dwell and shuttle timers freeze, as with the engine off today |
-| Go again | | Releasing → … | carries on with the plan it had |
+| Go | | Releasing → … | carries on with the plan it had |
 | Stop engine (moving) | Running (pending) → ShuttingDown → Off | Braking → Stopped | brakes, stands `ShutdownSettle`, then shuts down |
 | Stop engine (standing) | Idling (pending) → ShuttingDown → Off | Stopped | shuts down after the rest of `ShutdownSettle` since it halted (at once if it has stood long enough) |
 
@@ -133,37 +136,40 @@ Dwells and shuttle waits: when `waitLeft` falls to `ReleaseSeconds` and the trai
 public enum DriveMode { Auto, Manual }
 ```
 
-- **Set speed** (`ManualSpeed`, tiles/s): 0 … `MaxSpeed`, in steps of `SpeedStep` = 0.25 tiles/s. **+** / **−** change it by one step; holding the button repeats every 0.15 s after 0.4 s. *(spec call; see Q4)*
-- **Go**: if the set speed is 0, it becomes 1 step × 2 (0.5 tiles/s) first, so Go always moves the train *(spec call)*. Then Stopped → Releasing → the train accelerates to the set speed.
+- **Set speed** (`ManualSpeed`, tiles/s): 0 … `MaxSpeed`, in steps of `SpeedStep` = 0.25 tiles/s. **+** / **−** change it by one step; holding the button repeats every 0.15 s after 0.4 s. *(spec call for the step size)*
+- **Go**: if the engine is Off it starts it first (the train waits for start-up). If the set speed is 0, it becomes 1 step × 2 (0.5 tiles/s) first, so Go always moves the train *(spec call)*. Then Stopped → Releasing → the train accelerates to the set speed.
 - **Stop**: clears Go; the train brakes to a halt at its braking rate. The set speed is kept for the next Go.
 - **Set speed to 0 with Go on**: the train brakes to 0 and stands with Go still on; **+** pulls away again (through Releasing).
 - **Reverse**: only at a standstill (button disabled otherwise). Calls the existing `Reverse()` + `Plan()`: the rear-most bogie becomes the front, the train is push-pull as today. The set speed is kept.
-- **Driving limit** in `Drive`: `wanted = Min(maxSpeed, ManualSpeed, √(2·braking·ahead), SpeedCap(dt))`. `ahead` is the room to the open end (less `endMargin`), to a signal at Stop, and behind a followed train, exactly as for a train without a line.
-- **No stops, no dwells, no auto-reverse.** `Plan()` skips `PlanLine` in Manual mode, so there is no target. `Arrive()` with no target in Manual mode **does not** go to `WaitingAtEnd`: the train just stands at the end margin (State `Driving`, speed 0, UI "End of track").
+- **Driving** in Manual mode goes through a separate `DriveManual(dt)`, not `Drive`: `wanted = Min(maxSpeed, ManualSpeed)` and nothing else. No braking curve to the track end, no signal room, no follow room, no `SpeedCap`. The speed moves towards `wanted` at `acceleration` or `braking`.
+- **No stops, no dwells, no auto-reverse.** `Plan()` skips `PlanLine` in Manual mode, so there is no target. The train never enters `Dwelling`, `WaitingAtEnd`, `NoRoute` or `WaitingAtSignal` while Manual.
+- **Track end:** see §6 (overrun).
 - **The line stays assigned** while Manual: `Line` and `NextStop` are kept and resumed when the train goes back to Auto.
 
 ### 5.6 Switching modes
 
 | From → to | Allowed | What happens |
 |---|---|---|
-| Auto → Manual | any time, any engine state (not crashed or derailed) | `ManualSpeed` = current speed rounded up to a step (so no jolt); Go unchanged; a dwell or shuttle wait in progress ends (State `Driving`, doors close in the sound); `Plan()` (no target now). A train `WaitingAtSignal` stays held. |
-| Manual → Auto | any time | `Plan()`: the line's leg from `NextStop`, or shuttling; Go unchanged. A train standing at a dead end with no line behaves as an auto shuttle at the end (waits `shuttleWait`, then reverses). |
+| Auto → Manual | any time, any engine state (not crashed or derailed) | `ManualSpeed` = current speed rounded up to a step (so no jolt); Go unchanged; a dwell, shuttle wait or signal wait in progress ends (State `Driving`, doors close in the sound); `Plan()` (no target now). A train standing at a signal at Stop will now pass it on Go. |
+| Manual → Auto | any time | `Plan()`: the line's leg from `NextStop`, or shuttling; Go unchanged. Protection is back at once: a train inside a block it hasn't reserved carries on to the next signal and asks there as usual; a train moving too fast for a limit or an end brakes at its braking rate (it may overshoot a stop and re-plan, which `Plan` already copes with). A train standing at a dead end with no line behaves as an auto shuttle at the end (waits `shuttleWait`, then reverses). |
 
 Switching modes never changes the engine state.
 
 ## 6. Signals, reservations and collisions in Manual mode
 
-The block system (RailNetwork.md §6) is unchanged; a manual train is just a train with no target that follows the points as set.
+Manual means **full manual control, no limits, no overrides** (Kubos, Q3). The block system (RailNetwork.md §6) is unchanged for auto trains; a manual train takes no part in it except by being seen.
 
-- **Occupancy** is registered every tick as for any train (`UpdateOccupancy`), so auto trains see it at their signals.
-- **At a signal** for its direction the manual train asks for the stretch to the next safe point exactly like a shuttle (`UpdateAuthority`, `StretchFrom`). Cleared: it reserves, the signal shows Clear. Refused: the train brakes to `SignalMargin` before the signal and waits there (`WaitingAtSignal`), with the set speed and Go kept, and pulls away by itself when the stretch clears (train protection). The UI says "Held at signal" with the blocking train's name after 20 s, as today.
-- **Points**: a manual train never sets points (it has no route). If the player flips points inside a stretch the train has reserved, the flip is refused as today (`IsHeldByOther`). A flip ahead of the train outside any reservation changes where it goes; `SyncNetwork` re-plans (distance to end).
-- **Reversing** frees the stretch ahead (`ReleaseAhead(true)` inside `Reverse()`), so a manual train backing out of a block frees it for others.
-- **Stopping inside a reserved stretch** keeps the reservation (like an auto train held by the player): other trains wait. The Trains list shows such a train with the existing warning after 20 s (§8.3).
-- **Speed limits** (RailNetwork.md §11) cap a manual train like any other (`SpeedCap`).
-- **Track ends**: the train brakes in time and halts at `endMargin` before an open end. It never runs off.
-- **Collisions** (`RailNetwork.Accidents`): unchanged. With Accidents on, a manual train that meets a train away from signals (on unsignalled track) collides like any train; with Accidents off it passes through. Signals are the protection, as for auto trains. A crash turns the engine Off at once and disables the controls.
-- **Deadlock check**: a manual train standing still with Go off is not "waiting" for anyone, so the network's deadlock and ring-release logic (`InDeadlock`, `ReleaseInRing`) only consider it when it is `WaitingAtSignal`.
+- **Occupancy** is still registered every tick (`UpdateOccupancy`, and `SetBody` with Accidents on), so **auto trains are protected from manual ones**: an auto train is not cleared into a stretch a manual train stands on.
+- **Signals**: a manual train **never asks** for stretches and **never stops** for a signal. It passes signals at Stop. `UpdateAuthority` in Manual mode only runs `ReleaseBehind()` (so stretches held from before the switch are freed as it leaves them) and drops any stretch ahead it still holds when the mode switches (`ReleaseAhead(true)` in `SetMode`). Signals it passes don't change aspect for it.
+- **Danger this creates, by design**: an auto train may be cleared into a block that a manual train is about to enter. With Accidents on they collide; with Accidents off they pass through each other, as unsignalled trains do today.
+- **Points**: a manual train never sets points (it has no route) and follows them as set. The player can't flip points inside a stretch an auto train has reserved (`IsHeldByOther`, as today). Points a manual train stands on can be flipped (it holds no reservation); the train then follows the network change like any train (`SyncNetwork`).
+- **Speed limits** (RailNetwork.md §11) don't apply to a manual train. There is no overspeed derailment yet (§4).
+- **Track ends (overrun)**: the train runs until its front reaches the open end.
+  - Below `BufferSpeed` (0.5 tiles/s) it **stops dead** at the end, no damage (it touched the buffer). It can reverse.
+  - At `BufferSpeed` or more, with **Accidents on**, it **derails**: the crash system's derailment runs from the front vehicle at its speed (`Derailment.cs`; the implementer checks how a single-train derail is started there and writes the call in §11). With **Accidents off**, it stops dead like a slow overrun (no damage; Accidents off means no damage anywhere).
+  - Without a buffer model the front simply can't advance past the end (`AdvanceFront` already stops there), so the "stop dead" case needs no new movement code, only `Speed = 0`.
+- **Collisions** (`RailNetwork.Accidents`): unchanged. With Accidents on a manual train collides with any train it meets; with Accidents off it passes through. A crash turns the engine Off at once and disables the controls.
+- **Deadlock check**: a manual train is never `WaitingAtSignal`, so the deadlock and ring-release logic (`InDeadlock`, `ReleaseInRing`) never counts it as waiting. Auto trains waiting for a manual train's occupancy show the usual warning after 20 s, naming it.
 
 ---
 
@@ -192,14 +198,15 @@ The traction defaults come from the clip lengths on the branch: `Sfx_Diesel_Star
 |---|---|---|---|---|
 | Engine → Starting | `startUp` (crank and catch); idle loop fades in over `startFade` | `startUp` (contactor clunk, fan spin-up); fan fades in | `startUp` (blower hiss swell); hiss loop fades in | was: on `EngineRunning` change |
 | Engine Idling | idle loop, notch 0 | fan only | hiss full | |
-| Motion → Releasing | `brakeRelease` hiss; load 0.5 so the diesel climbs to notch 1-2 before moving | `brakeRelease`; motor layer rises to 0.3 | `brakeRelease` (later: cylinder-cock hiss, Q8) | was: when speed passed 0.05 |
+| Motion → Releasing | `brakeRelease` hiss; load 0.5 so the diesel climbs to notch 1-2 before moving | `brakeRelease`; motor layer rises to 0.3 | `brakeRelease`, then `departure` (cylinder cocks, **new**, Q8) on the first chuff | was: when speed passed 0.05 |
 | Accelerating / Cruising / Braking | as now (notches, whine, chuffs from `speed01`, `load01`) | as now | as now | `load01` from `Motion` instead of the measured acceleration (Accelerating = 0.5 + …, Cruising = 0.4, Braking = 0) |
 | Braking below 35 % speed | brake squeal loop (as now) | same | same | |
 | Motion → Stopped | `airRelease` (as now, every full stop, not after a crash or derailment) | same | same | unchanged rule |
 | Engine → ShuttingDown | `shutDown` (run-down); loops fade out over `stopFade` | `shutDown` (spin-down) | `shutDown` (hiss dies away) | was: at once on `StopEngine()` |
 | Engine → Off by a crash | loops stop (0.3 s), no `shutDown` | same | same | as now (`StopAll`) |
 | NoPower (electric, no wires) | | fan and motor fade out over `stopFade`, `shutDown` played once; back under wires: `startUp` without a Starting state | | "power lost", not a shut-down |
-| Horn button | `Train.Horn.Diesel` | `Train.Horn.Electric` | `Train.Whistle.Steam` **new** | only if the engine is not Off |
+| Horn button | `Train.Horn.Diesel` | `Train.Horn.Electric` (no clip yet) | `Train.Whistle.Steam` **new** (no clip yet) | only if the engine is not Off; silent until Kubos adds the clips (Q9) |
+| Overrun derailment (Manual, Accidents on) | crash sounds (`CrashAudio`), engine loops stop as for any crash | same | same | |
 | Bell (US engines) | arriving, and 3 s after Releasing ends at a stop (was: after leaving Dwelling) | | | |
 | Doors (coaches) | when Dwelling starts and when Releasing starts at a stop (was: on leaving Dwelling) | | | doors shut before the brakes let go |
 
@@ -221,9 +228,10 @@ The traction defaults come from the clip lengths on the branch: `Sfx_Diesel_Star
 
 - `TrainAudio.PlayHorn()` → `bool`: `false` if the engine is Off, the train is crashed, or the profile has no horn id; else `GameSound.Play(profile.horn, lead.position, 1f, lead)`. The window calls it through `train.GetComponent<TrainAudio>()` (no change to `TrainController`; sound stays an observer).
 - Specs: `Train.Horn.Diesel` and `Train.Horn.Electric` get `MinInterval = 0.6f` (one blast per click; a fast double click gives two blasts, a click storm doesn't stack) and `MaxInstances = 4`. New `Train.Whistle.Steam`, pattern `Sfx_Whistle_Steam_*`, same settings.
-- Clips: diesel has two licensed clips (2.79 s and 5.69 s). **Electric has none** (its def is empty today) and **steam has no whistle**. Stand-ins from `train_sounds.py` (two-tone electric horn, a three-note chime whistle) until Kubos picks recordings (Q9). The stand-ins go to `Assets/Audio/Train/`, recordings to the git-ignored `Assets/Audio/Licensed/Train/` as with the other Pixabay cuts.
-- Profiles: `Steam` gets `Horn = "Train.Whistle.Steam"`; `SoundIds` gets `SteamWhistle = "Train.Whistle.Steam"`. The `VehicleSoundProfile.horn` tooltip loses "Kept for later".
-- SoundSystem.md §5.5 and the decision table get a line: horn on the player's button only (this plan); automatic rules still parked.
+- Clips: diesel has two licensed clips (2.79 s and 5.69 s). **Electric has none** (its def is empty today) and **steam has no whistle**. **No stand-ins** (Kubos, Q9): the defs stay empty until Kubos picks recordings; they go to the git-ignored `Assets/Audio/Licensed/Train/` as with the other Pixabay cuts, then *Create Sound Bank*. Until then the Horn button on those engines plays nothing (no refusal sound either: the button works, the bank is just empty).
+- Same for the steam **cylinder cocks** (Q8): new id `Train.Steam.Cocks`, pattern `Sfx_Steam_Cocks_*`, empty until a recording comes. Profile slot `departure` (new, empty for diesel and electric). `TrainAudio` plays it on the first chuff after Releasing; with no clip it plays nothing (the shared brake release already played).
+- Profiles: `Steam` gets `Horn = "Train.Whistle.Steam"` and `Departure = "Train.Steam.Cocks"`; `SoundIds` gets `SteamWhistle = "Train.Whistle.Steam"` and `SteamCocks = "Train.Steam.Cocks"`. The P1 self-test check "every SoundIds id has a clip" must skip ids listed in a new `SoundIds.AwaitingClips` array (`HornElectric`, `SteamWhistle`, `SteamCocks`) and log them as a reminder instead of failing. The `VehicleSoundProfile.horn` tooltip loses "Kept for later".
+- SoundSystem.md §5.5 and the decision table get a line: horn on the player's button only (this plan, Q5).
 
 ---
 
@@ -266,12 +274,12 @@ Panel: `Skin.Well`, x 0, y 404, width = content width, height 84; inner padding 
 
 | Element | x | width | Enabled when |
 |---|---|---|---|
-| Reverse | 8 | 84 | Manual, speed 0, engine on, not held at a signal |
+| Reverse | 8 | 84 | Manual, speed 0, engine on |
 | − | 98 | 30 | Manual, set speed > 0 |
-| Speed gauge | 134 | 150 | always: a bar 0 … MaxSpeed, filled to the current speed (green), a white tick at the set speed (Manual only), a red tick at the speed limit under the train when it is below MaxSpeed |
+| Speed gauge | 134 | 150 | always: a bar 0 … MaxSpeed, filled to the current speed (green), a white tick at the set speed (Manual only), a red tick at the speed limit under the train when it is below MaxSpeed (shown in Manual too, as information: it isn't enforced) |
 | Speed text | 290 | 150 | Manual: "1.8 / set 2.0 tiles/s"; Auto: "1.8 tiles/s" |
 | + | 446 | 30 | Manual, set speed < MaxSpeed |
-| Go / Stop | 482 | 110 | one button: "GO" when Go is off (green text), "STOP" when on (red text); enabled when the engine is Starting, Idling or Running and no shutdown is pending |
+| Go / Stop | 482 | 110 | one button: "GO" when Go is off (green text), "STOP" when on (red text); enabled unless the engine is ShuttingDown or a shutdown is pending (Go with the engine Off starts it) |
 | Horn | 598 | 92 | engine not Off |
 
 In **Auto** mode Reverse, − and + are disabled (greyed, with the tooltip "Manual mode only" through `RTSHover`, as the add buttons do).
@@ -285,16 +293,16 @@ All buttons get the UI click sound already (`RTSUISkin.Bevelled` hook); Horn als
 1. NoPower → "No power"; Crashed / Crashing as now.
 2. Engine Off → "Engine off"; Starting → "Starting engine"; ShuttingDown → "Shutting down"; shutdown pending → "Stopping".
 3. Go off → speed > 0 ? "Stopping" : "Held" (Auto) / "Stopped" (Manual).
-4. Manual → WaitingAtSignal ? "Held at signal" : at the end margin ? "End of track" : "Manual".
+4. Manual → standing at an open end ? "End of track" : "Manual".
 5. Auto → as now ("At stop", "Waiting at end", "No route", "At signal" / "Waiting for Train N", "Driving").
 
 ### 8.3 Trains list
 
-No new buttons (Q10). The state column shows the new texts, and a small "M" before the name marks a train in Manual mode. A manual train held at a signal for more than 20 s gets the red warning as today.
+No new buttons *(Q10 unanswered; spec call)*. The state column shows the new texts, and a small "M" before the name marks a train in Manual mode.
 
 ### 8.4 Hotkeys
 
-`TrainWindow.Update`, only while open and the train is not crashed, read with the Input System (`Keyboard.current[...].wasPressedThisFrame`, the pattern in `SignalTool.KeyPressed`): **H** horn, **Space** Go/Stop, **=** / **keypad +** faster, **−** / **keypad −** slower (with the same repeat as holding the button), **R** reverse. Ignored while a text field has focus (none exists today). Tools are off while a window is open (RailUI.md), so R does not clash with the tools' rotate key.
+The buttons are the controls (Kubos, Q6). Each drive action also gets a key-binding slot, **unbound by default**: `[SerializeField] Key engineKey, goKey, fasterKey, slowerKey, reverseKey, hornKey, modeKey = Key.None` on `RailScreens` (the component that owns the train window and lives on the world, so the fields show in its Inspector). `TrainDrivePanel.HandleKeys()` runs while the window is open and the train isn't crashed and, for each key that is not `Key.None` and was pressed this frame (`Keyboard.current[key].wasPressedThisFrame`, the pattern in `SignalTool.KeyPressed`), does what the button does. Faster/slower repeat while held, like the buttons. With every key at `None` nothing is read. A key settings screen is for later.
 
 ---
 
@@ -328,19 +336,19 @@ Existing files touched (the complete list):
 | `Rails/TrainController.cs` | `EngineRunning` becomes a computed getter; `StartEngine`/`StopEngine` move to Controls.cs; `Tick`: `TickControls(dt)` first, `!EngineRunning` → `!CanDrive`, dwell/wait release lead (§5.4), `EndTick(before)` last; `Drive`: manual speed cap; `Arrive`: manual end; `Plan`: skip `PlanLine` in Manual | C1, C3 |
 | `Rails/TrainController.Authority.cs` | `UpdateAuthority`: `if (!EngineRunning) return;` → `if (!CanDrive && Motion != MotionState.Releasing) return;` | C1 |
 | `Rails/TrainController.Crash.cs` | `BeginCrashing`, `EnterCrashed`: `EngineRunning = false;` → `ForceEngineOff();` | C1 |
-| `Rails/UI/RailScreens.cs` | `StateText` per §8.2 | C1, C3 |
-| `Rails/UI/TrainWindow.cs` | size 720 × 600; remove `engineButton`; build and refresh `TrainDrivePanel`; hotkeys | C4 |
+| `Rails/UI/RailScreens.cs` | `StateText` per §8.2; the unbound key fields of §8.4 | C1, C3, C4 |
+| `Rails/UI/TrainWindow.cs` | size 720 × 600; remove `engineButton`; build and refresh `TrainDrivePanel`; pass the key fields to it | C4 |
 | `Rails/UI/TrainListWindow.cs` | "M" marker before manual trains' names | C4 |
 | `Audio/EngineSoundDriver.cs` | `EngineSoundPhase`, phase-driven start/stop, `stopFade` | C2 |
 | `Audio/TrainAudio.cs` | read `EnginePhase`/`Motion`; release, doors and bell on state entries; `PlayHorn()`; load from Motion | C2 |
-| `Audio/VehicleSoundProfile.cs` | `stopFade` field; horn tooltip | C2 |
-| `Audio/SoundIds.cs` | `SteamWhistle` | C2 |
-| `Editor/Audio/SoundSpecs.Train.cs` | horn specs (interval), `Train.Whistle.Steam`, `ProfileSpec.StopFade`, Steam `Horn` | C2 |
-| `Editor/Audio/SoundBankBuilder.Extras.cs` | copy `StopFade` | C2 |
+| `Audio/VehicleSoundProfile.cs` | `stopFade` and `departure` fields; horn tooltip | C2 |
+| `Audio/SoundIds.cs` | `SteamWhistle`, `SteamCocks`, `AwaitingClips` | C2 |
+| `Editor/Audio/SoundSpecs.Train.cs` | horn specs (interval), `Train.Whistle.Steam`, `Train.Steam.Cocks`, `ProfileSpec.StopFade` / `Departure`, Steam `Horn` and `Departure` | C2 |
+| `Editor/Audio/SoundBankBuilder.Extras.cs` | copy `StopFade`, `Departure` | C2 |
+| `Editor/Audio/SoundSelfTest.cs` | the clip check skips `SoundIds.AwaitingClips` and logs them | C2 |
 | `Editor/Audio/SoundSelfTest.Train.cs` | driver checks to the phase API; new checks (C2 task 6) | C2 |
 | `Editor/Placement/RailSelfTest.cs` | `PlaceTrain`/`PlaceElectric`: `StartEngine(instant: true); Go(instant: true);` `TestEngine` rewritten for the new timeline | C1 |
 | `Editor/Placement/RailSelfTest.Crashes.cs`, `RailSelfTest.Network.cs`, `Editor/Placement/CrashLab.cs` | every `StartEngine()` → `StartEngine(instant: true); Go(instant: true);` | C1 |
-| `Tools/AudioGen/train_sounds.py` | electric horn and steam whistle stand-ins | C2 |
 | `docs/SoundSystem.md` | §5.4-§5.5 and the decision table: new timing, horn | C2 |
 | `docs/RailSystem.md` | train section: engine, motion and modes | C4 |
 
@@ -358,6 +366,8 @@ public partial class TrainController
     public const float ReleaseSeconds = 1f;
     public const float ShutdownSettle = 2f;
     public const float SpeedStep = 0.25f;
+    /// <summary>Manual overrun at an open end: below this a train stops dead, at or above it derails (Accidents on).</summary>
+    public const float BufferSpeed = 0.5f;
     /// <summary>Standing at least this long before Go releases the brakes again (a quick signal re-ask doesn't).</summary>
     public const float ReapplyAfter = 0.5f;
 
@@ -380,12 +390,12 @@ public partial class TrainController
 
     public bool CanStartEngine { get; }           // Off, not crashed or derailed
     public bool CanStopEngine { get; }            // Starting, Idling or Running, not pending
-    public bool CanGo { get; }                    // engine Starting/Idling/Running, no shutdown pending, not crashed
-    public bool CanReverse { get; }               // Manual, Speed == 0, engine on, State not WaitingAtSignal/Derailed/crashed
+    public bool CanGo { get; }                    // engine not ShuttingDown, no shutdown pending, not crashed or derailed (Off: Go starts it)
+    public bool CanReverse { get; }               // Manual, Speed == 0, engine on, not derailed or crashed
 
-    public void StartEngine(bool instant = false);   // instant: straight to Idling (tests, CrashLab)
+    public void StartEngine(bool instant = false);   // instant: straight to Idling (tests, CrashLab); Auto: also sets Go
     public void StopEngine(bool instant = false);    // instant: straight to Off, Go cleared, brakes as today
-    public void Go(bool instant = false);            // instant: no Releasing
+    public void Go(bool instant = false);            // starts an Off engine first; instant: no Releasing
     public void Stop();                              // clears Go
     public void SetMode(DriveMode mode);
     public void SetManualSpeed(float tilesPerSecond); // clamped, rounded to SpeedStep
@@ -410,9 +420,9 @@ public partial class TrainController
 
 Fields: `enginePhase` (behind `EnginePhase`), `motion`, `mode`, `goRequested`, `shutdownPending`, `manualSpeed`, `engineTimer`, `releaseTimer`, `standingTime` (seconds at speed 0), `speedBefore`.
 
-- `StartEngine(instant)`: if `!CanStartEngine` return. `instant` → `enginePhase = Idling`; else `Starting`, `engineTimer = StartSeconds`.
+- `StartEngine(instant)`: if `!CanStartEngine` return. `instant` → `enginePhase = Idling`; else `Starting`, `engineTimer = StartSeconds`. In **Auto** mode it also sets `goRequested = true` (Q1); in Manual it doesn't.
 - `StopEngine(instant)`: if crashed return. `instant` → `enginePhase = Off`, `goRequested = false`, `shutdownPending = false`. Else if Starting → `ShuttingDown` at once (`engineTimer = StopSeconds`); if Idling/Running → `goRequested = false`, `shutdownPending = true`.
-- `Go(instant)`: if `!CanGo` return; `goRequested = true`; `instant` → `motion = Accelerating` if the engine is on (skips Releasing; next tick sets the real motion).
+- `Go(instant)`: if `!CanGo` return; if the engine is Off → `StartEngine(instant)` first; `goRequested = true`; `instant` → `motion = Accelerating` if the engine is on (skips Releasing; next tick sets the real motion).
 - `Stop()`: `goRequested = false`.
 - `StartSeconds`: `engineStartSeconds > 0 ? engineStartSeconds : traction switch { Diesel 4.5, Electric 3.5, Steam 2.5 }` (read `Engine.traction`, the vehicle). `StopSeconds` the same with 4.3 / 3.5 / 3.0. (`TractionKind { Diesel, Electric, Steam }` in `RollingStock.cs`.)
 - `EngineRunning => enginePhase == Idling || enginePhase == Running`.
@@ -462,7 +472,8 @@ Releasing is never overwritten by `EndTick` (speed is 0 during it).
 
 #### Task 5. Rail Self-Test checks (`RailSelfTest.Controls.cs`, called from the main runner)
 
-1. **Engine timeline**: diesel on the oval, `start: false`. 100 ticks: Off, Stopped, not moved. `StartEngine()`: Starting; `Go()` at once (queued); tick 4.4 s: still Starting, speed 0, not moved. Tick to 4.6 s: Idling then Releasing. Speed stays 0 for 1.0 s ± 1 tick, then Accelerating; after 4 s more: Cruising at the curve limit (1.9-2.001, as the old check).
+1. **Engine timeline**: diesel on the oval, `start: false`. 100 ticks: Off, Stopped, not moved. `StartEngine()` (Auto): Starting, `GoRequested` true; tick 4.4 s: still Starting, speed 0, not moved. Tick to 4.6 s: Idling then Releasing. Speed stays 0 for 1.0 s ± 1 tick, then Accelerating; after 4 s more: Cruising at the curve limit (1.9-2.001, as the old check).
+1b. **Go starts the engine**: a second diesel, engine Off, `Go()`: Starting at once, moves only after `StartSeconds + ReleaseSeconds`.
 2. **Stop holds**: running train, `Stop()`: Braking, then Stopped; engine Idling; stays put 2 s. `Go()`: Releasing 1 s, moves again.
 3. **Stop engine while moving**: `StopEngine()` at 2 tiles/s: next tick still Running and braking (speed > 0); `ShutdownPending` true; after the halt the engine is Idling for 2.0 s (±1 tick), then ShuttingDown for 4.3 s, then Off. `StartEngine()` during ShuttingDown does nothing.
 4. **Dwell timing unchanged**: the line check that measures a dwell (find the existing dwell check in `RailSelfTest.Lines.cs`) with a train started the normal way (not instant): departure time from the stop equals the old one ± 1 tick, and Releasing started `ReleaseSeconds` before it.
@@ -472,7 +483,7 @@ Releasing is never overwritten by `EndTick` (speed is 0 during it).
 
 #### Done when (C1)
 
-Rail Self-Test: all old checks as before (179, the known random one aside) plus the new ones; Sound Self-Test 21/21 untouched. Hand test (Play, sample scene): start a train's engine, it stands; Go, it leaves after a beat; Stop, it brakes and holds; Stop engine while running, it stops, then shuts down a few seconds later (watch the state text).
+Rail Self-Test: all old checks as before (179, the known random one aside) plus the new ones; Sound Self-Test 21/21 untouched. Hand test (Play, sample scene): start a train's engine, it stands while the engine starts, then leaves after a beat; Stop, it brakes and holds; Go, it leaves again; Stop engine while running, it stops, then shuts down a few seconds later (watch the state text).
 
 ### C2. Audio timing and horn
 
@@ -482,15 +493,14 @@ Rail Self-Test: all old checks as before (179, the known random one aside) plus 
 
 - `VehicleSoundProfile.stopFade` (float, tooltip "Seconds the engine loops take to fade out after the shut-down sound starts"), default 1.5.
 - `ProfileSpec.StopFade`; Diesel/DieselUS 2.5, Electric 1.5, Steam 2.0; `SoundBankBuilder.Extras` copies it.
-- Steam profile `Horn = "Train.Whistle.Steam"`.
-- Horn specs: `TrainShot("Train.Horn.Diesel", "Sfx_Horn_Diesel_*", 1f, 6f, 90f, 4, 0.6f, 0.01f)`, same for electric; new `TrainShot("Train.Whistle.Steam", "Sfx_Whistle_Steam_*", 1f, 6f, 90f, 4, 0.6f, 0.01f)`.
-- `SoundIds.SteamWhistle = "Train.Whistle.Steam"`.
+- `VehicleSoundProfile.departure` (string, empty = none) and `ProfileSpec.Departure`, copied by `SoundBankBuilder.Extras`.
+- Steam profile `Horn = "Train.Whistle.Steam"`, `Departure = "Train.Steam.Cocks"`.
+- Horn specs: `TrainShot("Train.Horn.Diesel", "Sfx_Horn_Diesel_*", 1f, 6f, 90f, 4, 0.6f, 0.01f)`, same for electric; new `TrainShot("Train.Whistle.Steam", "Sfx_Whistle_Steam_*", 1f, 6f, 90f, 4, 0.6f, 0.01f)` and `TrainShot("Train.Steam.Cocks", "Sfx_Steam_Cocks_*", 0.9f, 4f, 60f, 3, 0.5f)`.
+- `SoundIds.SteamWhistle`, `SoundIds.SteamCocks`, and `SoundIds.AwaitingClips = { HornElectric, SteamWhistle, SteamCocks }` (§7.5).
 
-#### Task 2. Stand-ins (`train_sounds.py`)
+#### Task 2. Clips (none now)
 
-- `Sfx_Horn_Electric_01.wav` (1.2 s two-tone, 370 + 466 Hz band-limited saws, 40 ms attack, slight vibrato) and `_02` (2.4 s).
-- `Sfx_Whistle_Steam_01.wav` (1.5 s chime, three partials 440/554/659 Hz with breathy noise, slow attack 80 ms, pitch droop at the end) and `_02` (3 s).
-- Levelled as world one-shots (-20 dBFS). Copy into `Assets/Audio/Train/`. Run *Create Sound Bank*.
+No stand-ins (Q9). Run *Create Sound Bank* so the three new defs exist with no clips. When Kubos sends recordings: cut and level them like the other Pixabay cuts (`process_sources.py`, world one-shots -20 dBFS) into `Assets/Audio/Licensed/Train/` as `Sfx_Horn_Electric_NN.wav`, `Sfx_Whistle_Steam_NN.wav`, `Sfx_Steam_Cocks_NN.wav`, re-run *Create Sound Bank*, and remove the ids from `AwaitingClips`.
 
 #### Task 3. `EngineSoundDriver`
 
@@ -503,6 +513,7 @@ Per §7.4: `EngineSoundPhase`, `Update(speed01, load01, phase, dt)`, `lastPhase`
 - `ComputeLoad`: from `train.Motion`: Releasing 0.5, Accelerating `0.5 + 0.5 × clamp(accel / Acceleration)`, Cruising 0.4 if `speed01 > 0.05`, Braking 0, Stopped 0; 0 if the engine isn't on.
 - Doors: also on `Motion` → Releasing while `State == Dwelling`; drop the play on leaving Dwelling. Bell: `departBell = 3` on Releasing → Accelerating when the train was Dwelling or WaitingAtEnd.
 - `public bool PlayHorn()` per §7.5.
+- Steam departure: a flag set on entering Releasing; on the next chuff (`engine.Chuffs` went up) play `profile.departure` at the lead and clear the flag.
 
 #### Task 5. Docs
 
@@ -513,12 +524,12 @@ SoundSystem.md: §5.4 engine start/stop timing (the table of §7.3 in short), §
 1. **Driver phases**: diesel driver with a manager and the test clock. Phase Starting at t0 → log has `Train.Diesel.Start` "played" at t0; idle loop volume < 0.1 at t0 + 0.2 s, ≥ 0.95 × target at t0 + `startFade`. Phase ShuttingDown at t1 → `Train.Diesel.Stop` at t1, loops ≤ 0.05 at t1 + `stopFade`. Phase On → Off with no ShuttingDown (crash path): no `Stop` id logged.
 2. **No shut-down sound while moving** (Play harness, Crash Lab oval, diesel, accidents off): start the engine the normal way, Go, run 5 s, `StopEngine()`. In the log: `Train.AirRelease` at the halt, then `Train.Diesel.Stop` ≥ `ShutdownSettle` − 0.1 s later; no `Diesel.Stop` before the halt.
 3. **Start before move** (same harness): `Train.Diesel.Start` logged; the train's front hasn't moved until `StartSeconds + ReleaseSeconds`; `Train.BrakeRelease` logged ≥ `StartSeconds` after the start and before the speed first passes 0.
-4. **Horn**: for each engine profile, `PlayHorn()` with the engine on → its horn id "played"; with the engine Off → returns false, nothing logged; 5 calls in one frame → one "played" (merge/interval).
-5. **Bank**: `Train.Horn.Electric` and `Train.Whistle.Steam` have at least one clip (the P1 "every id has a clip" check covers it once the const exists).
+4. **Horn**: diesel `PlayHorn()` with the engine on → `Train.Horn.Diesel` "played"; with the engine Off → returns false, nothing logged; 5 calls in one frame → one "played" (merge/interval). Electric and steam: their horn ids are the profile's (`Train.Horn.Electric`, `Train.Whistle.Steam`) and the call doesn't throw with an empty def.
+5. **Bank**: every engine profile has a horn id that the bank has (clip or not); the P1 clip check passes with `AwaitingClips` and logs the three ids.
 
 #### Done when (C2)
 
-Sound Self-Test 21 + 5 green; Rail Self-Test unchanged. **Hand-listen list** for Kubos: start each of the diesel, electric and Mogul (engine sound starts, train stands); Go (brake hiss, diesel revs, then it moves); Stop at speed (squeal, air release, engine keeps idling); Stop engine at speed (no shut-down sound until a couple of seconds after the stop); horn on all three; an electric running off the wires and back.
+Sound Self-Test 21 + 5 green; Rail Self-Test unchanged. **Hand-listen list** for Kubos: start each of the diesel, electric and Mogul (engine sound starts, train stands); Go (brake hiss, diesel revs, then it moves); Stop at speed (squeal, air release, engine keeps idling); Stop engine at speed (no shut-down sound until a couple of seconds after the stop); horn on the diesel (electric and steam stay silent until recordings come); an electric running off the wires and back.
 
 ### C3. Manual mode (controller)
 
@@ -533,20 +544,27 @@ Sound Self-Test 21 + 5 green; Rail Self-Test unchanged. **Hand-listen list** for
 #### Task 2. Driving
 
 - `Plan()`: `if (Line == null || Mode == DriveMode.Manual) return;` before `PlanLine()`.
-- `Drive()`: `float manualCap = Mode == DriveMode.Manual ? manualSpeed : float.PositiveInfinity;` into `wanted = Mathf.Min(maxSpeed, …, SpeedCap(dt), manualCap)`. With the cap below the current speed the train brakes at `braking` (MoveTowards already does that).
-- `Arrive()`: in Manual with no target → `Speed = 0`, stay `Driving`, set `atManualEnd = true` (cleared when it moves or reverses); never `WaitingAtEnd`.
+- `Tick`: in Manual the `switch (State)` calls `DriveManual(dt)` instead of `Drive(dt)`.
+- `DriveManual(dt)`: `float wanted = Mathf.Min(maxSpeed, manualSpeed); Speed = MoveTowards(Speed, wanted, (wanted > Speed ? acceleration : braking) * dt); float moved = Move(Speed * dt);` If `moved < Speed * dt - 1e-4` the front hit an open end: `Overrun(Speed)`, then `Speed = 0; atManualEnd = true`. `PassWaypoints` is not needed (no route).
+- `Overrun(float speed)`: if `speed >= BufferSpeed` (const 0.5) and `Network.Accidents` → start a derailment of the front vehicle through the crash system (find the entry point in `Derailment.cs` / `TrainController.Crash.cs`; write it in §11). Else nothing (stop dead).
+- `UpdateAuthority` in Manual: only `ReleaseBehind()`; no `FindSignalAhead`, no asking. `SignalRoom`, `CloseRoom` and `SpeedCap` are not used by `DriveManual`.
+- `SetMode(Manual)`: `ReleaseAhead(true)`; `signalAhead = null`; State → `Driving` from Dwelling / WaitingAtEnd / WaitingAtSignal / NoRoute.
 - `ReverseByHand()`: `if (!CanReverse) return false; Reverse(); Plan(); atManualEnd = false; return true;`
-- `WantsToMove()` (C1): Manual and `manualSpeed == 0` → false; Manual and `atManualEnd` and the end is still ahead (`distanceToEnd - endMargin <= ReachTolerance`) → false.
-- Deadlock / ring release: in `RailNetwork.Reservations.cs`, wherever trains waiting at signals are collected, nothing changes (they are `WaitingAtSignal` only). Check that a manual train standing with Go off isn't counted as waiting (State `Driving`, so it isn't).
+- `WantsToMove()` (C1): Manual and `manualSpeed == 0` → false; Manual and `atManualEnd` (not reversed since) → false.
+- Deadlock / ring release: nothing changes; a manual train is never `WaitingAtSignal`.
 
 #### Task 3. Rail Self-Test checks (`RailSelfTest.Controls.cs`)
 
 1. **Speed steps**: `SetManualSpeed(1.13)` → 1.25; `Faster()` ×20 → `MaxSpeed`; `Slower()` ×20 → 0.
 2. **Follows the set speed**: Manual on the straight dead-end line (`BuildLine`), set 1.5, Go: within 0.01 of 1.5 after 3 s; set 0.5: brakes at the braking rate (speed after 0.5 s = 1.5 − 0.5 × braking ± 1 tick) to 0.5.
-3. **Speed limit still applies**: Manual on the oval at set 3.0: speed on the curve ≤ 2.001.
-4. **Stops at the track end**: Manual towards a dead end at full speed: halts with the front `endMargin` (± `ArriveDistance`) before the end; stays (no reverse after `shuttleWait` + 1 s); State `Driving`; `CanReverse` true; `ReverseByHand()` → drives away the other way after Go.
+3. **Speed limits ignored**: Manual on the oval at set 3.0: speed on the curve reaches 3.0 (± 0.01).
+4. **Overrun, slow**: Manual towards a dead end at 0.25: the front stops at the very end (not `endMargin` before), speed 0, no derail, `CanReverse` true; `ReverseByHand()` + Go → drives away the other way.
+4b. **Overrun, fast, Accidents off**: at 2.0: stops dead at the end, no damage, State not Crashed.
+4c. **Overrun, fast, Accidents on**: at 2.0: the train derails (Crashing then Crashed), engine Off.
 5. **Reverse refused while moving**: `ReverseByHand()` at speed → false, nothing changes.
-6. **Held at a signal**: two trains on the signalled line used by the Network checks (find the block test that puts a standing train beyond a signal in `RailSelfTest.Network.cs`); the manual one halts at `SignalMargin` before the signal (`WaitingAtSignal`), Go still on; move the other away: the manual one gets the stretch, the signal goes Clear, it pulls away (through Releasing).
+6. **Passes a signal at Stop**: two trains on the signalled line used by the Network checks (find the block test that puts a standing train beyond a signal in `RailSelfTest.Network.cs`); the manual one drives past the signal at Stop without slowing, asks for nothing (`SignalAhead` null, no reservation by it), and the signal stays at Stop. Accidents off: it passes through the standing train.
+6b. **Auto trains still see it**: a manual train standing in a block; an auto train at the signal into that block is refused (`BlockedBy` is the manual train).
+6c. **Switching to Manual frees the stretch ahead**: an auto train holding a cleared stretch → `SetMode(Manual)`: the stretch is released and its signal goes back to Stop.
 7. **Auto → Manual keeps the speed**: an auto train at 2.0 → `SetMode(Manual)`: `ManualSpeed` 2.0, speed next tick within one tick's acceleration of 2.0; a dwelling auto train switched to Manual leaves `Dwelling`.
 8. **Manual → Auto resumes the line**: a lined train driven by hand away from its route, back to Auto: it plans, reaches its `NextStop` and dwells there.
 9. **Points as set**: Manual through a switch (the switch test world of the Network checks) with the points set to the diverging route: the front ends on the diverging segment; flipped, on the straight one.
@@ -596,7 +614,7 @@ Harness (scratch folder, `unity command script run`, focus settings from the tes
 
 #### Done when (C4)
 
-Play checks pass; screenshots posted; all self-tests green. **Hand-test list**: everything in §8.1 by mouse, the hotkeys, the tooltips on disabled buttons, a manual train held at a signal and released, reversing out of a dead end, switching modes while moving, the Trains list markers.
+Play checks pass; screenshots posted; all self-tests green. **Hand-test list**: everything in §8.1 by mouse, a key bound in the `RailScreens` Inspector works (all unbound by default), the tooltips on disabled buttons, a manual train running a red signal, overrunning a dead end slow and fast, reversing out, switching modes while moving, the Trains list markers.
 
 ---
 
@@ -617,19 +635,21 @@ Unity open.
 
 ---
 
-## 13. Open questions for Kubos
+## 13. Kubos's answers (2026-12-05)
 
-| # | Question | Default used in this plan |
+| # | Question | Answer, and what the plan does |
 |---|---|---|
-| Q1 | In **Auto** mode, should starting the engine be enough to send the train on its line, or must Go be pressed too? | Go must be pressed too (strict separation). Go can be pressed during start-up and is queued. |
-| Q2 | The request lists four drive buttons (Go/Stop, speed +, speed −, horn). Add **Reverse** for Manual mode? Without it a manual train at a dead end is stuck. | Yes, Reverse, only at a standstill. |
-| Q3 | In **Manual** mode, should trains be protected (held at signals at Stop, kept to speed limits, stopped before track ends), or should the player be able to pass signals and overspeed (and crash, with Accidents on)? | Protected. A later "unprotected" switch is easy to add. |
-| Q4 | Speed control: **target speed** in 0.25 tiles/s steps (cruise control), or a **throttle** with notches (0-8) where + / − change power and the speed follows from it? | Target speed. |
-| Q5 | Horn: only on the button (this plan), or also the parked automatic rules (short blast on departure, before tunnels, before a crash)? | Button only. |
-| Q6 | Hotkeys while a train window is open: H horn, Space Go/Stop, = / − speed, R reverse. OK, or other keys, or none? | As listed. |
-| Q7 | Start and shut-down times: game times from the clip lengths (diesel 4.5 / 4.3 s, electric 3.5 / 3.5 s, steam 2.5 / 3 s), or longer, more realistic ones (e.g. steam 20 s to raise steam)? Longer times need longer or looped start sounds. | Clip-length times. |
-| Q8 | Steam departures: add a **cylinder-cock** hiss (the white steam blast at the first chuffs) as the steam engine's brake-release sound? Needs a recording or a stand-in. | Not in this pass; steam uses the shared brake-release hiss. |
-| Q9 | Horn sounds: the diesel has two recordings. The **electric horn** has none and the **steam whistle** doesn't exist. Will you pick Pixabay/Freesound recordings for them (as for the steam chuffs), or keep generated stand-ins? | Generated stand-ins until you send recordings. |
-| Q10 | Should the **Trains list** get quick Go/Stop buttons per row (e.g. to hold every train at once), or a global "stop all trains"? | No, the list only shows state and an "M" for manual trains. |
-| Q11 | Speed shown in **tiles/s** (as now) or a scale speed such as km/h? | tiles/s. |
-| Q12 | Should a train left in Manual mode with its window closed keep driving (yes in this plan), or fall back to Auto / stop when the window closes? | Keeps driving at its set speed, protected. |
+| Q1 | In Auto mode, is starting the engine enough to send the train on its line, or must Go be pressed too? | **No Go needed, but with a delay if the engine is off.** Start engine sets Go in Auto; the train leaves once start-up is done. Go with the engine off starts it first (any mode). |
+| Q2 | Add Reverse for Manual mode? | **Yes**, only at a standstill. |
+| Q3 | Protected manual trains, or full control? | **Full manual control, no limits, no overrides.** Manual trains pass signals at Stop, ignore speed limits and overrun track ends (§6). |
+| Q4 | Target speed or notched throttle? | **Target speed.** |
+| Q5 | Horn on the button only, or automatic rules too? | **Button only.** |
+| Q6 | Hotkeys? | **Controls on the UI; key slots exist but are unbound** (§8.4). |
+| Q7 | Short (clip-length) or realistic start and stop times? | **Short.** |
+| Q8 | Steam cylinder-cock hiss on departure? | **Yes** (`Train.Steam.Cocks`, waiting for a recording, §7.5). |
+| Q9 | Recordings for the electric horn and steam whistle, or stand-ins? | **Kubos will pick recordings; keep the sounds empty for now.** |
+| Q10 | Go/Stop buttons in the Trains list? | Not answered; the plan keeps the list without drive buttons. |
+| Q11 | tiles/s or km/h? | **tiles/s.** |
+| Q12 | Does a manual train keep driving when its window closes? | **Yes.** "Window" means the train window (opened by clicking a train or from the Trains list); closing it doesn't stop a manual train. |
+
+Still open (not blocking C1-C2): Q10, and whether the fast-overrun derailment of §6 should also happen with Accidents off (the plan says no: Accidents off means no damage anywhere).
